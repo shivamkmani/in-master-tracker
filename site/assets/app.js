@@ -367,8 +367,9 @@ function saveHash() {
 function readHash() {
   const [path, query] = location.hash.replace(/^#\/?/, "").split("?");
   const page = path === "home" ? "dashboard" : path;  // old links
-  // Arriving at the site with no page named opens today's briefing.
-  return { page: page || "brief", q: new URLSearchParams(query || "") };
+  // Arriving at the site with no page named opens today's briefing, once a day;
+  // after that the site opens on Home. Home's "Today's briefing" button reopens it.
+  return { page: page || (briefSeenToday() ? "dashboard" : "brief"), q: new URLSearchParams(query || "") };
 }
 
 /* ---------- multi-select ---------- */
@@ -2150,7 +2151,12 @@ const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday
 const shortDay = (s) => new Date(s + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const extLink = (text, href, cls) => el("a", { href: safeUrl(href) || "#", target: "_blank", rel: "noopener", class: cls || "" }, text);
 
+const BRIEF_KEY = "imt-brief-seen";
+function briefSeenToday() { try { return localStorage.getItem(BRIEF_KEY) === localISO(new Date()); } catch (e) { return false; } }
+function markBriefSeen() { try { localStorage.setItem(BRIEF_KEY, localISO(new Date())); } catch (e) { /* private window: shows again next visit */ } }
+
 function showBrief(q) {
+  markBriefSeen();
   const app = document.getElementById("app");
   const picks = (G.picks && G.picks.items) || [];
   const days = uniq(picks.map((r) => r.date)).sort();
