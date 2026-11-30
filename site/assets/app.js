@@ -2193,22 +2193,66 @@ function showBrief(q) {
     const pool = () => stories.filter((s) => !B.filter || s.theme === B.filter);
     function drawChips() {
       chips.replaceChildren(...["", ...themes].map((t) => el("button", { type: "button", class: "bf-chip" + (B.filter === t ? " on" : ""),
-        onclick: () => { B.filter = t; B.k = 0; drawChips(); play(); } }, (t || "All") + " · " + (t ? stories.filter((s) => s.theme === t).length : stories.length))));
+        onclick: () => { B.filter = t; B.k = 0; for (const c of deck.values()) c.remove(); deck.clear(); drawChips(); play(); } }, (t || "All") + " · " + (t ? stories.filter((s) => s.theme === t).length : stories.length))));
+    }
+    // Cards persist between moves and only change their place in the deck, so CSS can
+    // animate them: the top card is tossed away, the deck shuffles forward, and going
+    // back swings the last card onto the top again.
+    const deck = new Map();
+    const PLACE = { "-1": "gone", 0: "front", 1: "back1", 2: "back2", 3: "queued" };
+    function makeCard(s) {
+      const c = el("article", { class: "bf-card queued" },
+        el("div", { class: "bf-meta" }, el("span", { class: "bf-tag" }, s.theme), el("span", { class: "bf-num" })),
+        el("h2", null, s.title),
+        el("div", { class: "bf-foot" }, el("span", { class: "bf-src" }, s.source || ""), s.url ? extLink("Read at source ↗", s.url, "bf-btn") : null));
+      const sign = Math.random() < 0.5 ? -1 : 1;
+      c.style.setProperty("--tilt", (sign * (0.8 + Math.random() * 2)).toFixed(2) + "deg");
+      c.style.setProperty("--toss", (-(9 + Math.random() * 9)).toFixed(1) + "deg");
+      c.style.setProperty("--drop", Math.round(20 + Math.random() * 50) + "px");
+      return c;
     }
     function draw() {
       const list = pool();
       bars.replaceChildren(...list.map((_, i) => el("i", { class: i < B.k ? "done" : i === B.k ? "now" : "" }, el("b"))));
-      cards.replaceChildren(...list.map((s, i) => {
-        const off = i - B.k;
-        if (off < -1 || off > 2) return null;
-        return el("article", { class: "bf-card " + (off === -1 ? "gone" : off === 0 ? "front" : off === 1 ? "back1" : "back2"), "aria-hidden": String(off !== 0) },
-          el("div", { class: "bf-meta" }, el("span", { class: "bf-tag" }, s.theme), el("span", null, (i + 1) + " of " + list.length)),
-          el("h2", null, s.title),
-          el("div", { class: "bf-foot" }, el("span", { class: "bf-src" }, s.source || ""), s.url ? extLink("Read at source ↗", s.url, "bf-btn") : null));
-      }));
-      pos.textContent = B.filter ? B.filter + " stories only" : "Moves on every 9 seconds · ← → keys";
+      const keep = new Set();
+      list.forEach((s, i) => {
+        const place = PLACE[i - B.k];
+        if (!place) return;
+        keep.add(s);
+        let c = deck.get(s);
+        if (!c) { c = makeCard(s); deck.set(s, c); cards.append(c); void c.offsetWidth; }   // start at the back, then move in
+        c.className = "bf-card " + place;
+        c.setAttribute("aria-hidden", String(place !== "front"));
+        c.querySelector(".bf-num").textContent = (i + 1) + " of " + list.length;
+      });
+      for (const [s, c] of deck) if (!keep.has(s)) { c.remove(); deck.delete(s); }
+      pos.textContent = B.filter ? B.filter + " stories only" : "Moves on every 9 seconds · ← → keys or swipe";
       next.textContent = B.k >= list.length - 1 ? "Official updates →" : "Next story →";
     }
+    function back() { if (B.k > 0) { B.k--; play(); } }
+    // Drag or swipe the top card: fling it left for the next story, right to go back.
+    let drag = null;
+    cards.addEventListener("pointerdown", (e) => {
+      if (e.button || (e.target.closest && e.target.closest("a,button"))) return;
+      const f = cards.querySelector(".bf-card.front");
+      if (!f) return;
+      drag = { x: e.clientX, f, dx: 0 };
+      f.classList.add("dragging");
+      cards.setPointerCapture(e.pointerId);
+    });
+    cards.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      drag.dx = e.clientX - drag.x;
+      drag.f.style.transform = "translateX(" + drag.dx + "px) rotate(" + (drag.dx / 18).toFixed(1) + "deg)";
+    });
+    const endDrag = () => {
+      if (!drag) return;
+      const { f, dx } = drag; drag = null;
+      f.classList.remove("dragging"); f.style.transform = "";
+      if (dx < -70) advance(); else if (dx > 70) back();
+    };
+    cards.addEventListener("pointerup", endDrag);
+    cards.addEventListener("pointercancel", endDrag);
     function play() { clearTimeout(B.timer); draw(); B.timer = setTimeout(advance, STEP_MS); }
     function advance() {
       if (!cards.isConnected) return;
@@ -2222,7 +2266,7 @@ function showBrief(q) {
       if (!cards.isConnected) return document.removeEventListener("keydown", onKey);
       if (e.target.closest && e.target.closest("input,select,textarea")) return;
       if (e.key === "ArrowRight") advance();
-      if (e.key === "ArrowLeft") { B.k = Math.max(0, B.k - 1); play(); }
+      if (e.key === "ArrowLeft") back();
     };
     document.addEventListener("keydown", onKey);
     drawChips(); play();
@@ -2234,7 +2278,7 @@ function showBrief(q) {
         chips,
         el("a", { class: "bf-skip", href: "#/dashboard" }, "Skip to the dashboard →")),
       el("div", { class: "bf-stack" }, bars, cards,
-        el("div", { class: "bf-ctl" }, pos, el("span", null, el("button", { type: "button", class: "bf-btn", "aria-label": "Previous story", onclick: () => { B.k = Math.max(0, B.k - 1); play(); } }, "←"), " ", next)),
+        el("div", { class: "bf-ctl" }, pos, el("span", null, el("button", { type: "button", class: "bf-btn", "aria-label": "Previous story", onclick: () => back() }, "←"), " ", next)),
         el("details", null, el("summary", { class: "muted" }, "See all of today's stories as a list"),
           el("ol", { class: "bf-list" }, stories.map((s) => el("li", null, s.url ? extLink(s.title, s.url) : s.title, el("small", null, (s.source || "") + " · " + s.theme)))))));
   }

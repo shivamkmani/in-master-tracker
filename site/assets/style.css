@@ -367,12 +367,18 @@ button.x-mini:hover{color:var(--bad);background:var(--line2)}
 .bf-bars i.now b{animation:bffill 9s linear forwards}
 .bf-bars.hold i.now b{animation-play-state:paused}
 @keyframes bffill{to{width:100%}}
-.bf-cards{position:relative;min-height:340px}
-.bf-card{position:absolute;inset:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:clamp(22px,3vw,40px);display:flex;flex-direction:column;transition:transform .45s cubic-bezier(.2,.7,.2,1),opacity .45s}
-.bf-card.back1{transform:translate(14px,-12px) scale(.97);opacity:.6;z-index:1}
-.bf-card.back2{transform:translate(28px,-24px) scale(.94);opacity:.3;z-index:0}
-.bf-card.front{z-index:2;box-shadow:0 18px 40px -24px rgba(41,18,155,.45)}
-.bf-card.gone{transform:translateX(-60px) rotate(-3deg);opacity:0;z-index:3;pointer-events:none}
+.bf-cards{position:relative;min-height:340px;touch-action:pan-y;user-select:none}
+.bf-card{position:absolute;inset:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:clamp(22px,3vw,40px);display:flex;flex-direction:column;transform-origin:50% 85%;transition:transform .6s cubic-bezier(.2,.8,.25,1),opacity .45s ease,box-shadow .4s}
+.bf-card.front{z-index:3;box-shadow:0 18px 40px -24px rgba(41,18,155,.45);cursor:grab}
+.bf-card.back1{transform:translate(14px,-12px) rotate(var(--tilt)) scale(.97);opacity:.9;z-index:2}
+.bf-card.back2{transform:translate(28px,-24px) rotate(calc(var(--tilt)*-1)) scale(.94);opacity:.6;z-index:1}
+.bf-card.queued{transform:translate(40px,-36px) rotate(var(--tilt)) scale(.9);opacity:0;z-index:0}
+/* tossed off the deck: accelerates away with a spin (ease-in); coming back eases out onto the top */
+.bf-card.gone{transform:translate(-125%,var(--drop)) rotate(var(--toss));opacity:0;z-index:4;pointer-events:none;transition:transform .55s cubic-bezier(.5,0,.75,.2),opacity .2s ease-in .35s}
+/* cards waiting in the deck show only their backs; the text appears as a card reaches the top */
+.bf-card>*{transition:opacity .3s ease .15s}
+.bf-card.back1>*,.bf-card.back2>*,.bf-card.queued>*{opacity:0;transition:opacity .15s}
+.bf-card.dragging{transition:none;cursor:grabbing}
 .bf-meta{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--ink3);font-weight:600}
 .bf-tag{color:var(--s2);font-weight:800}
 .bf-card h2{font-size:clamp(22px,2.6vw,32px);line-height:1.18;letter-spacing:-.015em;margin:16px 0 auto;font-weight:800}
@@ -413,5 +419,5 @@ button.x-mini:hover{color:var(--bad);background:var(--line2)}
 .bf-badge.news{background:transparent;border:1px solid var(--line);color:var(--ink2)}
 @media (max-width:980px){.bf-secs{grid-template-columns:repeat(2,minmax(0,1fr))}.bf-off{grid-template-columns:1fr}.bf-off>.bf-panel:first-child{position:static}}
 @media (max-width:720px){.bf-brief{grid-template-columns:1fr}.bf-day{font-size:84px}.bf-date{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:end}.bf-dow{margin:0}.bf-date p,.bf-chips,.bf-skip{grid-column:1/-1}.bf-steps{justify-content:stretch}.bf-steps button{flex:1}}
-@media (max-width:600px){.bf-secs{grid-template-columns:1fr}.bf-cards{min-height:420px;margin-right:16px}.bf-card h2{font-size:20px}.bf-card.back1{transform:translate(8px,-10px) scale(.97)}.bf-card.back2{transform:translate(16px,-20px) scale(.94)}}
+@media (max-width:600px){.bf-stack{overflow-x:clip}.bf-secs{grid-template-columns:1fr}.bf-cards{min-height:420px;margin-right:16px}.bf-card h2{font-size:20px}.bf-card.back1{transform:translate(8px,-10px) rotate(var(--tilt)) scale(.97)}.bf-card.back2{transform:translate(16px,-20px) rotate(calc(var(--tilt)*-1)) scale(.94)}.bf-card.queued{transform:translate(20px,-26px) scale(.9)}}
 @media (prefers-reduced-motion:reduce){.bf-in,.bf-bars i.now b{animation:none}.bf-card,.bf-sec{transition:none}}
