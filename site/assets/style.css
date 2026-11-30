@@ -340,3 +340,5 @@ button.x-mini:hover{color:var(--bad);background:var(--line2)}
 .us-row{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:1250px){.mkt-groups{grid-template-columns:1fr}}
 @media (max-width:560px){.mkt-row,.us-row{grid-template-columns:1fr;gap:4px}.mkt-tile{padding-left:12px}}
+.home-h-r{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.mkt-toggle::before{content:"📈 "}

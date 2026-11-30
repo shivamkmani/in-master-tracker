@@ -809,6 +809,27 @@ function usQuotesMoving() {
   if (z.wd === 6 || (z.wd === 5 && z.min >= 1020) || (z.wd === 0 && z.min < 1080)) return false;
   return !(z.min >= 1020 && z.min < 1080);
 }
+/* Markets are hidden until a viewer asks for them; the choice is remembered in this browser. */
+const MKT_KEY = "imt-show-markets";
+function marketsShown() { try { return localStorage.getItem(MKT_KEY) === "1"; } catch (e) { return false; } }
+function marketsToggle() {
+  G.marketsHost = el("div", { id: "markets-host" });
+  const btn = el("button", { type: "button", class: "mkt-toggle", "aria-controls": "markets-host" });
+  const draw = (on) => {
+    btn.textContent = on ? "Hide markets" : "Show markets";
+    btn.setAttribute("aria-expanded", String(on));
+    btn.classList.toggle("on", on);
+    // Widgets load only while shown, so a hidden strip costs nothing.
+    G.marketsHost.replaceChildren(on ? marketsCard() : "");
+  };
+  btn.addEventListener("click", () => {
+    const on = btn.getAttribute("aria-expanded") !== "true";
+    try { localStorage.setItem(MKT_KEY, on ? "1" : "0"); } catch (e) { /* private window: just this visit */ }
+    draw(on);
+  });
+  draw(marketsShown());
+  return btn;
+}
 function marketsCard() {
   const M = G.markets, n = M && M.indices && M.indices["Nifty 50"];
   const card = el("section", { class: "card mkts", "aria-label": "Markets" });
@@ -888,8 +909,8 @@ async function showHome() {
   document.getElementById("app").replaceChildren(
     el("div", { class: "home-h" },
       el("h1", null, "Home"),
-      el("p", { class: "muted" }, longDate(today) + ". Official data refreshed " + updated + ".")),
-    marketsCard(),
+      el("div", { class: "home-h-r" }, el("p", { class: "muted" }, longDate(today) + ". Official data refreshed " + updated + "."), marketsToggle())),
+    G.marketsHost,
     // Three columns: macro figures down the left, daily updates in the middle,
     // chart of the day and macro developments on the right.
     el("div", { class: "dash" },
