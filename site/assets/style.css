@@ -349,8 +349,11 @@ button.x-mini:hover{color:var(--bad);background:var(--line2)}
 .bf{padding:14px 0 48px}
 .bf-steps{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:14px}
 .bf-steps button{border-radius:999px;font-weight:600}
-.bf-in{animation:bfin .45s cubic-bezier(.2,.7,.2,1)}
-@keyframes bfin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.bf-body{position:relative;overflow-x:clip}
+.bf-screen.leaving{position:absolute;inset:0 0 auto 0;pointer-events:none}
+.bf-steps button{transition:background-color .3s,color .3s,border-color .3s}
+.bf-steps button.done{color:var(--accent);border-color:var(--accent-soft)}
+.bf-steps button.done::before{content:"✓ "}
 .bf-brief{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
 .bf-day{font-size:clamp(84px,11vw,148px);font-weight:900;line-height:.85;letter-spacing:-.04em;color:var(--accent)}
 .bf-dow{font-size:24px;font-weight:800;margin-top:10px;line-height:1.15}
@@ -420,4 +423,5 @@ button.x-mini:hover{color:var(--bad);background:var(--line2)}
 @media (max-width:980px){.bf-secs{grid-template-columns:repeat(2,minmax(0,1fr))}.bf-off{grid-template-columns:1fr}.bf-off>.bf-panel:first-child{position:static}}
 @media (max-width:720px){.bf-brief{grid-template-columns:1fr}.bf-day{font-size:84px}.bf-date{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:end}.bf-dow{margin:0}.bf-date p,.bf-chips,.bf-skip{grid-column:1/-1}.bf-steps{justify-content:stretch}.bf-steps button{flex:1}}
 @media (max-width:600px){.bf-stack{overflow-x:clip}.bf-secs{grid-template-columns:1fr}.bf-cards{min-height:420px;margin-right:16px}.bf-card h2{font-size:20px}.bf-card.back1{transform:translate(8px,-10px) rotate(var(--tilt)) scale(.97)}.bf-card.back2{transform:translate(16px,-20px) rotate(calc(var(--tilt)*-1)) scale(.94)}.bf-card.queued{transform:translate(20px,-26px) scale(.9)}}
-@media (prefers-reduced-motion:reduce){.bf-in,.bf-bars i.now b{animation:none}.bf-card,.bf-sec{transition:none}}
+@media (prefers-reduced-motion:reduce){.bf-bars i.now b{animation:none}.bf-card,.bf-sec{transition:none}}
+.bf-wd{color:var(--ink2);font-weight:700}

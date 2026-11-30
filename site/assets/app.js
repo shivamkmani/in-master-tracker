@@ -2169,16 +2169,51 @@ function showBrief(q) {
   const body = el("div", { class: "bf-body" });
   app.replaceChildren(el("div", { class: "bf" }, stepper, body));
 
+  // Steps slide like swiping between screens: forward pushes the current step off to
+  // the left as the next comes in from the right, back does the reverse. Then the new
+  // step's pieces arrive one after another (panels cascade, sector cards are dealt).
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   function go(n) {
     clearTimeout(B.timer);
+    const dir = n >= B.step ? 1 : -1, old = body.firstElementChild;
     B.step = n;
     history.replaceState(null, "", "#/brief" + (n > 1 ? "?step=" + n : ""));
     stepper.replaceChildren(...[["Briefing", 1], ["Official", 2], ["Sectors", 3]].map(([t, i]) =>
-      el("button", { type: "button", role: "tab", "aria-selected": String(i === n), class: i === n ? "on" : "", onclick: () => { if (i === 1) B.k = 0; go(i); } }, i + " · " + t)));
-    body.replaceChildren(n === 1 ? stepBriefing() : n === 2 ? stepOfficial() : stepSectors());
-    body.classList.remove("bf-in"); void body.offsetWidth; body.classList.add("bf-in");
+      el("button", { type: "button", role: "tab", "aria-selected": String(i === n), class: (i === n ? "on" : "") + (i < n ? " done" : ""), onclick: () => { if (i === 1) B.k = 0; go(i); } }, i + " · " + t)));
+    const fresh = el("div", { class: "bf-screen" }, n === 1 ? stepBriefing() : n === 2 ? stepOfficial() : stepSectors());
     window.scrollTo({ top: 0 });
+    if (!old || calm()) { body.replaceChildren(fresh); return; }
+    old.classList.add("leaving");
+    body.append(fresh);
+    const ease = "cubic-bezier(.65,0,.35,1)";
+    old.animate([{ transform: "none", opacity: 1 }, { transform: "translateX(" + (-dir * 40) + "%)", opacity: 0 }], { duration: 480, easing: ease, fill: "forwards" })
+      .onfinish = () => old.remove();
+    fresh.animate([{ transform: "translateX(" + (dir * 40) + "%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 560, easing: ease });
+    arrive(fresh, n);
   }
+  function arrive(screen, n) {
+    if (n === 2) {
+      screen.querySelectorAll(".bf-panel, .bf-feed li").forEach((x, i) => x.animate(
+        [{ transform: "translateY(18px)", opacity: 0 }, { transform: "none", opacity: 1 }],
+        { duration: 420, delay: 260 + Math.min(i, 14) * 45, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }));
+    } else if (n === 3) {
+      screen.querySelectorAll(".bf-sec").forEach((x, i) => {
+        const turn = (i % 2 ? 1 : -1) * (3 + (i * 7) % 5);
+        x.animate([{ transform: "translate(" + (-turn * 8) + "px,-40px) rotate(" + turn + "deg) scale(.9)", opacity: 0 }, { transform: "none", opacity: 1 }],
+          { duration: 520, delay: 280 + i * 70, easing: "cubic-bezier(.2,.9,.25,1.1)", fill: "backwards" });
+      });
+    }
+  }
+  // On touch screens, a sideways swipe on the official or sectors step moves between steps.
+  let swipe = null;
+  body.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" && B.step > 1) swipe = { x: e.clientX, y: e.clientY }; });
+  body.addEventListener("pointerup", (e) => {
+    if (!swipe) return;
+    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y; swipe = null;
+    if (Math.abs(dx) < 80 || Math.abs(dy) > 60) return;
+    if (dx < 0 && B.step < 3) go(B.step + 1);
+    else if (dx > 0) { if (B.step === 2) B.k = 0; go(B.step - 1); }
+  });
 
   /* ---- 1. today's picks, one card at a time ---- */
   function stepBriefing() {
@@ -2256,7 +2291,13 @@ function showBrief(q) {
     function play() { clearTimeout(B.timer); draw(); B.timer = setTimeout(advance, STEP_MS); }
     function advance() {
       if (!cards.isConnected) return;
-      if (B.k >= pool().length - 1) return go(2);
+      if (B.k >= pool().length - 1) {
+        // Toss the last card, then slide on to the official updates.
+        clearTimeout(B.timer);
+        const f = cards.querySelector(".bf-card.front");
+        if (f && !calm()) { f.className = "bf-card gone"; B.timer = setTimeout(() => go(2), 380); return; }
+        return go(2);
+      }
       B.k++; play();
     }
     // Hovering a card holds it (timer and progress bar); leaving restarts its 9 seconds.
@@ -2273,7 +2314,7 @@ function showBrief(q) {
     return el("div", { class: "bf-brief" },
       el("div", { class: "bf-date" },
         el("div", { class: "bf-day" }, String(d.getDate())),
-        el("div", { class: "bf-dow" }, WEEKDAY[d.getDay()], el("br"), MONTHS_LONG[d.getMonth()] + " " + d.getFullYear()),
+        el("div", { class: "bf-dow" }, MONTHS_LONG[d.getMonth()] + " " + d.getFullYear(), el("br"), el("span", { class: "bf-wd" }, WEEKDAY[d.getDay()])),
         el("p", null, (day === localISO(new Date()) ? "Today's briefing: " : "Latest briefing: "), el("b", null, stories.length + (stories.length === 1 ? " story" : " stories")), " picked by the editor, about " + Math.max(1, Math.round(stories.length * 0.3)) + " min. Tap a theme to read only those."),
         chips,
         el("a", { class: "bf-skip", href: "#/dashboard" }, "Skip to the dashboard →")),
