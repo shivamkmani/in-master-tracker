@@ -914,7 +914,7 @@ async function showHome() {
     // Three columns: macro figures down the left, daily updates in the middle,
     // chart of the day and macro developments on the right.
     el("div", { class: "dash" },
-      el("div", { class: "dash-left" }, tiles(macro, true)),
+      el("div", { class: "dash-left" }, tiles(macro, true, TILE_DEFS.filter(([label]) => label !== "GDP growth, annual"))),
       el("div", { class: "dash-main" }, daily),
       el("div", { class: "dash-right" }, await storyCard(), devs)));
 }
