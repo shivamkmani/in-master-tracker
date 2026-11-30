@@ -367,7 +367,8 @@ function saveHash() {
 function readHash() {
   const [path, query] = location.hash.replace(/^#\/?/, "").split("?");
   const page = path === "home" ? "dashboard" : path;  // old links
-  return { page: page || "dashboard", q: new URLSearchParams(query || "") };
+  // Arriving at the site with no page named opens today's briefing.
+  return { page: page || "brief", q: new URLSearchParams(query || "") };
 }
 
 /* ---------- multi-select ---------- */
@@ -909,7 +910,8 @@ async function showHome() {
   document.getElementById("app").replaceChildren(
     el("div", { class: "home-h" },
       el("h1", null, "Home"),
-      el("div", { class: "home-h-r" }, el("p", { class: "muted" }, longDate(today) + ". Official data refreshed " + updated + "."), marketsToggle())),
+      el("div", { class: "home-h-r" }, el("p", { class: "muted" }, longDate(today) + ". Official data refreshed " + updated + "."),
+        el("a", { class: "brief-link", href: "#/brief" }, "▶ Today's briefing"), marketsToggle())),
     G.marketsHost,
     // Three columns: macro figures down the left, daily updates in the middle,
     // chart of the day and macro developments on the right.
@@ -2124,6 +2126,171 @@ async function storyCard() {
   return card;
 }
 
+/* ---------- Briefing: the landing view. Today's picks one at a time, then official
+   updates from the last two working days, then sectors with their latest news. ---------- */
+const BRIEF_THEMES = [
+  ["Trade", /\btrade|tariff|export|import|\bfta\b|\bwto\b|customs/i],
+  ["Finance", /\brbi\b|\bbank|loan|credit|\bsebi\b|insur|\bbond|rupee|\bgold\b|\bfund|nbfc|fintech|payment|account aggregator/i],
+  ["Energy", /energy|\boil\b|\bgas\b|\bpower\b|\bcoal\b|solar|renewable|\bfuel|electricity|opec/i],
+  ["Tech", /electronic|semiconductor|\bchip|\bai\b|digital|data cent|telecom|smartphone/i],
+  ["Industry", /manufactur|\bauto|vehicle|pharma|steel|textile|chemical|fertili/i],
+  ["Policy", /\bbills?\b|parliament|ministry|cabinet|niti|government|\bcentre\b|policy|scheme|budget|subsid|\btax|\bgst\b/i],
+];
+const briefTheme = (t) => (BRIEF_THEMES.find(([, rx]) => rx.test(t)) || ["Economy"])[0];
+// Routine items that aren't news: greetings, speeches, visits, weekly statements.
+const ROUTINE_RX = /\b(greets?|condoles?|condolences?|pays? tributes?|tribute to|wishes|shares an? (?:article|post|video|thoughts)|english rendering|address(?:es)? (?:at|the)|addresses|interacts|calls on|courtesy|felicitat|yoga|statement of position|participates in|inaugurat\w*)\b/i;
+const isoDay = (d) => localISO(d);
+/* The day before today that was a working day: Monday looks back to Friday. */
+function prevWorkingDay(from = new Date()) {
+  const d = new Date(from); d.setHours(0, 0, 0, 0);
+  do d.setDate(d.getDate() - 1); while (d.getDay() === 0 || d.getDay() === 6);
+  return d;
+}
+const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const shortDay = (s) => new Date(s + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const extLink = (text, href, cls) => el("a", { href: safeUrl(href) || "#", target: "_blank", rel: "noopener", class: cls || "" }, text);
+
+function showBrief(q) {
+  const app = document.getElementById("app");
+  const picks = (G.picks && G.picks.items) || [];
+  const days = uniq(picks.map((r) => r.date)).sort();
+  const day = days[days.length - 1];
+  const stories = picks.filter((r) => r.date === day).map((r) => ({ ...r, theme: briefTheme(r.title) }));
+  const B = { step: Math.min(3, Math.max(1, +(q.get("step") || 1))), k: 0, filter: "", timer: null };
+  V = { page: "brief" };
+  const STEP_MS = 9000;
+  const stepper = el("div", { class: "bf-steps", role: "tablist", "aria-label": "Briefing steps" });
+  const body = el("div", { class: "bf-body" });
+  app.replaceChildren(el("div", { class: "bf" }, stepper, body));
+
+  function go(n) {
+    clearTimeout(B.timer);
+    B.step = n;
+    history.replaceState(null, "", "#/brief" + (n > 1 ? "?step=" + n : ""));
+    stepper.replaceChildren(...[["Briefing", 1], ["Official", 2], ["Sectors", 3]].map(([t, i]) =>
+      el("button", { type: "button", role: "tab", "aria-selected": String(i === n), class: i === n ? "on" : "", onclick: () => { if (i === 1) B.k = 0; go(i); } }, i + " · " + t)));
+    body.replaceChildren(n === 1 ? stepBriefing() : n === 2 ? stepOfficial() : stepSectors());
+    body.classList.remove("bf-in"); void body.offsetWidth; body.classList.add("bf-in");
+    window.scrollTo({ top: 0 });
+  }
+
+  /* ---- 1. today's picks, one card at a time ---- */
+  function stepBriefing() {
+    if (!stories.length) return el("div", null, el("h1", null, "Today's briefing"), el("p", { class: "empty" }, "No stories picked yet."), el("a", { class: "bf-btn primary", href: "#/dashboard" }, "Go to the dashboard"));
+    const d = new Date(day + "T00:00:00");
+    const themes = uniq(stories.map((s) => s.theme));
+    const chips = el("div", { class: "bf-chips" });
+    const bars = el("div", { class: "bf-bars" });
+    const cards = el("div", { class: "bf-cards" });
+    const pos = el("span", { class: "muted" });
+    const next = el("button", { type: "button", class: "bf-btn primary", onclick: () => advance() });
+    const pool = () => stories.filter((s) => !B.filter || s.theme === B.filter);
+    function drawChips() {
+      chips.replaceChildren(...["", ...themes].map((t) => el("button", { type: "button", class: "bf-chip" + (B.filter === t ? " on" : ""),
+        onclick: () => { B.filter = t; B.k = 0; drawChips(); play(); } }, (t || "All") + " · " + (t ? stories.filter((s) => s.theme === t).length : stories.length))));
+    }
+    function draw() {
+      const list = pool();
+      bars.replaceChildren(...list.map((_, i) => el("i", { class: i < B.k ? "done" : i === B.k ? "now" : "" }, el("b"))));
+      cards.replaceChildren(...list.map((s, i) => {
+        const off = i - B.k;
+        if (off < -1 || off > 2) return null;
+        return el("article", { class: "bf-card " + (off === -1 ? "gone" : off === 0 ? "front" : off === 1 ? "back1" : "back2"), "aria-hidden": String(off !== 0) },
+          el("div", { class: "bf-meta" }, el("span", { class: "bf-tag" }, s.theme), el("span", null, (i + 1) + " of " + list.length)),
+          el("h2", null, s.title),
+          el("div", { class: "bf-foot" }, el("span", { class: "bf-src" }, s.source || ""), s.url ? extLink("Read at source ↗", s.url, "bf-btn") : null));
+      }));
+      pos.textContent = B.filter ? B.filter + " stories only" : "Moves on every 9 seconds · ← → keys";
+      next.textContent = B.k >= list.length - 1 ? "Official updates →" : "Next story →";
+    }
+    function play() { clearTimeout(B.timer); draw(); B.timer = setTimeout(advance, STEP_MS); }
+    function advance() {
+      if (!cards.isConnected) return;
+      if (B.k >= pool().length - 1) return go(2);
+      B.k++; play();
+    }
+    // Hovering a card holds it (timer and progress bar); leaving restarts its 9 seconds.
+    cards.addEventListener("mouseenter", () => { clearTimeout(B.timer); bars.classList.add("hold"); });
+    cards.addEventListener("mouseleave", () => { bars.classList.remove("hold"); play(); });
+    const onKey = (e) => {
+      if (!cards.isConnected) return document.removeEventListener("keydown", onKey);
+      if (e.target.closest && e.target.closest("input,select,textarea")) return;
+      if (e.key === "ArrowRight") advance();
+      if (e.key === "ArrowLeft") { B.k = Math.max(0, B.k - 1); play(); }
+    };
+    document.addEventListener("keydown", onKey);
+    drawChips(); play();
+    return el("div", { class: "bf-brief" },
+      el("div", { class: "bf-date" },
+        el("div", { class: "bf-day" }, String(d.getDate())),
+        el("div", { class: "bf-dow" }, WEEKDAY[d.getDay()], el("br"), MONTHS_LONG[d.getMonth()] + " " + d.getFullYear()),
+        el("p", null, (day === localISO(new Date()) ? "Today's briefing: " : "Latest briefing: "), el("b", null, stories.length + (stories.length === 1 ? " story" : " stories")), " picked by the editor, about " + Math.max(1, Math.round(stories.length * 0.3)) + " min. Tap a theme to read only those."),
+        chips,
+        el("a", { class: "bf-skip", href: "#/dashboard" }, "Skip to the dashboard →")),
+      el("div", { class: "bf-stack" }, bars, cards,
+        el("div", { class: "bf-ctl" }, pos, el("span", null, el("button", { type: "button", class: "bf-btn", "aria-label": "Previous story", onclick: () => { B.k = Math.max(0, B.k - 1); play(); } }, "←"), " ", next)),
+        el("details", null, el("summary", { class: "muted" }, "See all of today's stories as a list"),
+          el("ol", { class: "bf-list" }, stories.map((s) => el("li", null, s.url ? extLink(s.title, s.url) : s.title, el("small", null, (s.source || "") + " · " + s.theme)))))));
+  }
+
+  /* ---- 2. official updates over the last two working days ---- */
+  function stepOfficial() {
+    const since = prevWorkingDay(), cutoff = isoDay(since);
+    const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+    const sinceLabel = isoDay(yesterday) === cutoff ? "yesterday" : WEEKDAY[since.getDay()];
+    const notes = (G.notes ? G.notes.items : []).filter((r) => r.maj && r.dated);
+    const fresh = notes.filter((r) => r.d >= cutoff);
+    const latest = fresh.length ? fresh : notes.slice(0, 3);
+    const off = G.news.items.filter((r) => r.type === "Government" && r.scope !== "State" && !ROUTINE_RX.test(r.title));
+    let releases = off.filter((r) => r.date >= cutoff);
+    const releasesFallback = !releases.length;
+    if (releasesFallback) releases = off.slice(0, 6);
+    const noteLi = (r) => el("li", null, extLink(tidy(r.t), r.u), el("small", null, r.m + " · " + r.ty + " · " + shortDay(r.d)));
+    return el("div", null,
+      el("div", { class: "bf-head" },
+        el("div", null, el("h1", null, "Official updates since " + sinceLabel),
+          el("p", null, "Major policy notifications from ministries, and releases from PIB, the RBI and other government bodies, over the last two working days.")),
+        el("span", { class: "bf-acts" }, el("button", { type: "button", class: "bf-btn", onclick: () => { B.k = 0; go(1); } }, "← Briefing"), el("button", { type: "button", class: "bf-btn primary", onclick: () => go(3) }, "Explore sectors →"))),
+      el("div", { class: "bf-off" },
+        el("section", { class: "bf-panel" },
+          el("span", { class: "bf-kick" }, "Gazette notifications · major policy"),
+          el("h3", null, fresh.length ? fresh.length + " new" + (fresh.length === 1 ? " notification" : " notifications") : latest.length ? "Nothing new since " + WEEKDAY[new Date(latest[0].d + "T00:00:00").getDay()] : "No notifications yet"),
+          !fresh.length && latest.length ? el("p", { class: "muted" }, "No ministry has posted a major policy notification since " + dateLabel(latest[0].d) + ". The most recent:") : null,
+          el("ul", { class: "bf-feed" }, latest.slice(0, 8).map(noteLi)),
+          el("a", { class: "more", href: "#/notifications" }, "All notifications →")),
+        el("section", { class: "bf-panel" },
+          el("span", { class: "bf-kick" }, "Government and regulators"),
+          el("h3", null, releasesFallback ? "No new releases since " + sinceLabel + "; the latest:" : releases.length + " official release" + (releases.length === 1 ? "" : "s")),
+          el("ul", { class: "bf-feed" }, releases.slice(0, 12).map((r) => el("li", null, extLink(tidy(r.title), r.url), el("small", null, r.publisher + " · " + shortDay(r.date))))),
+          el("a", { class: "more", href: "#/macro" }, "More in India macro developments →"))));
+  }
+
+  /* ---- 3. sectors, each with its latest news ---- */
+  function stepSectors() {
+    const used = new Set();
+    const cards = SECTOR_KEYS.map((k) => {
+      const want = [].concat(PAGES[k].news || k);
+      const items = [];
+      for (const r of G.news.items) {
+        if (items.length === 3) break;
+        if (r.scope === "State" || used.has(r.title) || ROUTINE_RX.test(r.title) || !want.some((x) => r.sectors.includes(x))) continue;
+        used.add(r.title); items.push(r);
+      }
+      return el("article", { class: "bf-sec" },
+        el("a", { class: "bf-sec-h", href: "#/" + k }, PAGES[k].label, el("span", null, "Open →")),
+        el("ul", null, items.length ? items.map((r) => el("li", null, extLink(tidy(r.title), r.url),
+          el("small", null, el("span", { class: "bf-badge" + (isOutlet(r) ? " news" : "") }, isOutlet(r) ? "News" : "Official"), r.publisher + " · " + shortDay(r.date))))
+          : el("li", { class: "muted" }, "No recent news. Open the page for its data.")));
+    });
+    return el("div", null,
+      el("div", { class: "bf-head" },
+        el("div", null, el("h1", null, "Where next?"), el("p", null, "Pick an industry to open its page, with its data, charts and developments. Each shows its latest news.")),
+        el("span", { class: "bf-acts" }, el("button", { type: "button", class: "bf-btn", onclick: () => { B.k = 0; go(1); } }, "↺ Replay"), el("a", { class: "bf-btn primary", href: "#/dashboard" }, "Go to the dashboard"))),
+      el("div", { class: "bf-secs" }, cards));
+  }
+  go(B.step);
+}
+
 /* ---------- "Sectors" dropdown in the tab bar ---------- */
 const SECTOR_KEYS = Object.keys(PAGES).filter((k) => k !== "macro" && k !== "states" && !PAGES[k].nonSector);
 function closeSectors() {
@@ -2175,7 +2342,7 @@ document.getElementById("nav").addEventListener("scroll", () => { if (Date.now()
 async function route() {
   peekStop();
   const { page, q } = readHash();
-  const name = PAGES[page] || ["sources", "daily", "dashboard", "editor", "hd", "rankings", "state", "notifications"].includes(page) ? page : "dashboard";
+  const name = PAGES[page] || ["sources", "daily", "dashboard", "editor", "hd", "rankings", "state", "notifications", "brief"].includes(page) ? page : "dashboard";
   closeSectors();
   document.querySelectorAll("nav a, .sec-menu a").forEach((a) => {
     if (a.dataset.p === name || (a.dataset.p === "states" && (name === "state" || name === "rankings"))) a.setAttribute("aria-current", "page");
@@ -2188,6 +2355,7 @@ async function route() {
   try {
     if (name === "sources") { await loadNotes(); showSources(); }
     else if (name === "notifications") { await loadNotes(); showNotifications(q); }
+    else if (name === "brief") { await Promise.all([loadPicks(), loadNotes()]); showBrief(q); }
     else if (name === "daily") { await loadPicks(); showDaily(q); }
     else if (name === "editor") { await loadPicks(); showEditor(); }
     else if (name === "hd") await showHd(q);
