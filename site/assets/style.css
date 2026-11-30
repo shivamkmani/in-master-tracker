@@ -377,7 +377,7 @@ button.x-mini:hover{color:var(--bad);background:var(--line2)}
 .bf-card.back2{transform:translate(28px,-24px) rotate(calc(var(--tilt)*-1)) scale(.94);opacity:.6;z-index:1}
 .bf-card.queued{transform:translate(40px,-36px) rotate(var(--tilt)) scale(.9);opacity:0;z-index:0}
 /* tossed off the deck: accelerates away with a spin (ease-in); coming back eases out onto the top */
-.bf-card.gone{transform:translate(-125%,var(--drop)) rotate(var(--toss));opacity:0;z-index:4;pointer-events:none;transition:transform .55s cubic-bezier(.5,0,.75,.2),opacity .2s ease-in .35s}
+.bf-card.gone{transform:translate(-125%,var(--drop)) rotate(var(--toss));opacity:0;z-index:4;pointer-events:none;transition:transform .35s cubic-bezier(.5,0,.75,.2),opacity .14s ease-in .21s}
 /* cards waiting in the deck show only their backs; the text appears as a card reaches the top */
 .bf-card>*{transition:opacity .3s ease .15s}
 .bf-card.back1>*,.bf-card.back2>*,.bf-card.queued>*{opacity:0;transition:opacity .15s}

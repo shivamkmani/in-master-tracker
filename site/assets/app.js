@@ -2295,7 +2295,7 @@ function showBrief(q) {
         // Toss the last card, then slide on to the official updates.
         clearTimeout(B.timer);
         const f = cards.querySelector(".bf-card.front");
-        if (f && !calm()) { f.className = "bf-card gone"; B.timer = setTimeout(() => go(2), 380); return; }
+        if (f && !calm()) { f.className = "bf-card gone"; B.timer = setTimeout(() => go(2), 260); return; }
         return go(2);
       }
       B.k++; play();
