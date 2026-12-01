@@ -367,9 +367,8 @@ function saveHash() {
 function readHash() {
   const [path, query] = location.hash.replace(/^#\/?/, "").split("?");
   const page = path === "home" ? "dashboard" : path;  // old links
-  // Arriving at the site with no page named opens today's briefing, once a day;
-  // after that the site opens on Home. Home's "Today's briefing" button reopens it.
-  return { page: page || (briefSeenToday() ? "dashboard" : "brief"), q: new URLSearchParams(query || "") };
+  // Arriving with no page named asks whether to see the briefing or go to Home.
+  return { page: page || "welcome", q: new URLSearchParams(query || "") };
 }
 
 /* ---------- multi-select ---------- */
@@ -2151,12 +2150,40 @@ const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday
 const shortDay = (s) => new Date(s + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const extLink = (text, href, cls) => el("a", { href: safeUrl(href) || "#", target: "_blank", rel: "noopener", class: cls || "" }, text);
 
-const BRIEF_KEY = "imt-brief-seen";
-function briefSeenToday() { try { return localStorage.getItem(BRIEF_KEY) === localISO(new Date()); } catch (e) { return false; } }
-function markBriefSeen() { try { localStorage.setItem(BRIEF_KEY, localISO(new Date())); } catch (e) { /* private window: shows again next visit */ } }
+/* Each time the site is opened at its main address (or a bookmark to Home), ask where
+   to start: today's briefing or the dashboard. Moving around the site never asks. */
+function officialSince() {
+  const since = prevWorkingDay(), cutoff = isoDay(since);
+  const releases = G.news.items.filter((r) => r.type === "Government" && r.scope !== "State" && !ROUTINE_RX.test(r.title) && r.date >= cutoff).length;
+  const notes = G.notes ? G.notes.items.filter((r) => r.maj && r.dated && r.d >= cutoff).length : 0;
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  return { releases, notes, label: isoDay(y) === cutoff ? "yesterday" : WEEKDAY[since.getDay()] };
+}
+function showWelcome(fromDashboard) {
+  V = { page: "welcome" };
+  const app = document.getElementById("app");
+  const picks = (G.picks && G.picks.items) || [];
+  const day = uniq(picks.map((r) => r.date)).sort().pop();
+  const n = day ? picks.filter((r) => r.date === day).length : 0;
+  const o = officialSince();
+  const now = new Date(), h = now.getHours();
+  const hello = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  const toDash = () => { if (fromDashboard) route(); else location.hash = "#/dashboard"; };
+  const brief = el("button", { type: "button", class: "wl-go primary", onclick: () => { location.hash = "#/brief"; } },
+    el("b", null, "▶ See today's briefing"),
+    el("span", null, (n ? n + (n === 1 ? " story" : " stories") + " picked" + (day === localISO(now) ? " today" : ", " + dateLabel(day)) : "Latest picks") + " · " +
+      (o.releases + o.notes) + " official update" + (o.releases + o.notes === 1 ? "" : "s") + " since " + o.label + " · sectors"));
+  const dash = el("button", { type: "button", class: "wl-go", onclick: toDash },
+    el("b", null, "Go to the dashboard"), el("span", null, "Headline figures, daily updates, chart of the day and developments"));
+  app.replaceChildren(el("section", { class: "wl", "aria-label": "Where would you like to start?" },
+    el("div", { class: "wl-date" }, el("span", { class: "bf-day" }, String(now.getDate())),
+      el("span", { class: "bf-dow" }, MONTHS_LONG[now.getMonth()] + " " + now.getFullYear(), el("br"), el("span", { class: "bf-wd" }, WEEKDAY[now.getDay()]))),
+    el("h1", null, hello + ". Where would you like to start?"),
+    el("div", { class: "wl-choices" }, brief, dash)));
+  brief.focus({ preventScroll: true });
+}
 
 function showBrief(q) {
-  markBriefSeen();
   const app = document.getElementById("app");
   const picks = (G.picks && G.picks.items) || [];
   const days = uniq(picks.map((r) => r.date)).sort();
@@ -2433,7 +2460,7 @@ document.getElementById("nav").addEventListener("scroll", () => { if (Date.now()
 async function route() {
   peekStop();
   const { page, q } = readHash();
-  const name = PAGES[page] || ["sources", "daily", "dashboard", "editor", "hd", "rankings", "state", "notifications", "brief"].includes(page) ? page : "dashboard";
+  const name = PAGES[page] || ["sources", "daily", "dashboard", "editor", "hd", "rankings", "state", "notifications", "brief", "welcome"].includes(page) ? page : "dashboard";
   closeSectors();
   document.querySelectorAll("nav a, .sec-menu a").forEach((a) => {
     if (a.dataset.p === name || (a.dataset.p === "states" && (name === "state" || name === "rankings"))) a.setAttribute("aria-current", "page");
@@ -2447,6 +2474,7 @@ async function route() {
     if (name === "sources") { await loadNotes(); showSources(); }
     else if (name === "notifications") { await loadNotes(); showNotifications(q); }
     else if (name === "brief") { await Promise.all([loadPicks(), loadNotes()]); showBrief(q); }
+    else if (name === "welcome" || (name === "dashboard" && G.askOnLoad)) { const fromDash = name === "dashboard"; G.askOnLoad = false; await Promise.all([loadPicks(), loadNotes()]); showWelcome(fromDash); }
     else if (name === "daily") { await loadPicks(); showDaily(q); }
     else if (name === "editor") { await loadPicks(); showEditor(); }
     else if (name === "hd") await showHd(q);
@@ -2487,6 +2515,8 @@ async function start() {
     else if (V.page === "dashboard" && peekWanted()) peekShow();  // ?mitron added without a reload
     if (houstonWanted()) location.replace("houston.html");
   });
+  // Opening the site on Home (e.g. a bookmark) asks first too, just this once per load.
+  G.askOnLoad = readHash().page === "dashboard";
   route();
 }
 start();

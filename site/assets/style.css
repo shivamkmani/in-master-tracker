@@ -425,3 +425,20 @@ button.x-mini:hover{color:var(--bad);background:var(--line2)}
 @media (max-width:600px){.bf-stack{overflow-x:clip}.bf-secs{grid-template-columns:1fr}.bf-cards{min-height:420px;margin-right:16px}.bf-card h2{font-size:20px}.bf-card.back1{transform:translate(8px,-10px) rotate(var(--tilt)) scale(.97)}.bf-card.back2{transform:translate(16px,-20px) rotate(calc(var(--tilt)*-1)) scale(.94)}.bf-card.queued{transform:translate(20px,-26px) scale(.9)}}
 @media (prefers-reduced-motion:reduce){.bf-bars i.now b{animation:none}.bf-card,.bf-sec{transition:none}}
 .bf-wd{color:var(--ink2);font-weight:700}
+/* Start screen: briefing or dashboard */
+.wl{max-width:880px;margin:clamp(24px,7vh,80px) auto 64px;animation:wlin .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes wlin{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.wl-date{display:flex;align-items:flex-end;gap:16px}
+.wl-date .bf-day{font-size:clamp(72px,10vw,120px)}
+.wl-date .bf-dow{margin:0 0 6px}
+.wl h1{font-size:clamp(28px,4vw,44px);line-height:1.1;letter-spacing:-.02em;margin:22px 0 22px;font-weight:900}
+.wl-choices{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px}
+.wl-go{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:22px 24px;border-radius:18px;border:1px solid var(--line);background:var(--surface);min-height:120px;transition:transform .2s,box-shadow .2s,border-color .2s}
+.wl-go b{font-size:22px;font-weight:900;color:var(--ink)}
+.wl-go span{font-size:15px;color:var(--ink2);line-height:1.4}
+.wl-go:hover,.wl-go:focus-visible{transform:translateY(-3px);box-shadow:0 16px 30px -22px rgba(41,18,155,.5);border-color:var(--accent)}
+.wl-go.primary{background:var(--accent);border-color:var(--accent)}
+.wl-go.primary b{color:var(--surface)}
+.wl-go.primary span{color:color-mix(in srgb,var(--surface) 82%,transparent)}
+@media (max-width:640px){.wl-choices{grid-template-columns:1fr}.wl-go{min-height:0}}
+@media (prefers-reduced-motion:reduce){.wl{animation:none}.wl-go{transition:none}}
