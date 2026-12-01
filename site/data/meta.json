@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-30T10:52+00:00",
+ "updated": "2026-12-01T18:15+00:00",
  "datasets": {
   "nas": {
    "title": "National Accounts Statistics",
@@ -110,7 +110,7 @@
  "status": {
   "National accounts": {
    "ok": true,
-   "rows": 328
+   "rows": 332
   },
   "State accounts": {
    "ok": true,
@@ -122,7 +122,7 @@
   },
   "IIP": {
    "ok": true,
-   "rows": 3612
+   "rows": 3698
   },
   "WPI": {
    "ok": true,
@@ -130,7 +130,7 @@
   },
   "ISP": {
    "ok": true,
-   "rows": 418
+   "rows": 552
   },
   "PLFS": {
    "ok": true,
