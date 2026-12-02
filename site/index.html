@@ -11,18 +11,22 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap">
 <link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("imt-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
 <body>
 <header class="top">
   <div class="wrap top-in">
     <a class="brand" href="#/dashboard">India Dashboard</a>
-    <p class="stamp" id="stamp"></p>
+    <div class="top-r">
+      <p class="stamp" id="stamp"></p>
+      <a class="hdr-btn" href="https://shivamkmani.github.io/card-capture/card-capture-site/" target="_blank" rel="noopener" title="Open Card Capture in a new tab">Card Capture ↗</a>
+      <button class="hdr-btn icon" id="theme-btn" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">☾</button>
+    </div>
   </div>
 </header>
 <nav class="tabs" aria-label="Sections"><div class="wrap" id="nav"></div></nav>
 <main class="wrap" id="app"><p class="muted pad">Loading…</p></main>
 <footer class="foot"><div class="wrap">Data from government bodies and trade associations only. See <a href="#/sources">Sources</a> for each dataset, its limits and its latest refresh. · <a href="#/editor">Editor</a></div></footer>
-<a class="side-tool" href="https://shivamkmani.github.io/card-capture/card-capture-site/" target="_blank" rel="noopener" title="Open Card Capture in a new tab"><span>Card Capture</span><span aria-hidden="true">↗</span></a>
 <script src="assets/app.js"></script>
 </body>
 </html>

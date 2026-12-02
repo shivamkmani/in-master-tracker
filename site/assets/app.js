@@ -761,7 +761,28 @@ const TV_US = [
   { proName: "FOREXCOM:NSXUSD", title: "Nasdaq 100" },
   { proName: "FOREXCOM:DJI", title: "Dow Jones" },
 ];
-const prefersDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
+// The viewer's choice from the header switch wins; otherwise follow the device.
+const prefersDark = () => { const t = document.documentElement.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+function themeButton() {
+  const btn = document.getElementById("theme-btn");
+  if (!btn) return;
+  const sync = () => {
+    const dark = prefersDark();
+    btn.textContent = dark ? "☀" : "☾";
+    const label = dark ? "Switch to light mode" : "Switch to dark mode";
+    btn.setAttribute("aria-label", label); btn.title = label;
+  };
+  btn.addEventListener("click", () => {
+    const next = prefersDark() ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("imt-theme", next); } catch (e) { /* just this visit */ }
+    sync();
+    // Market widgets take their colours when they load, so reload them if shown.
+    if (G.marketsHost && G.marketsHost.firstChild) G.marketsHost.replaceChildren(marketsCard());
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
+  sync();
+}
 function tvTickers(symbols, label) {
   const box = el("div", { class: "tradingview-widget-container tv-box", "aria-label": label },
     el("div", { class: "tradingview-widget-container__widget" }));
@@ -2496,6 +2517,7 @@ function houstonWanted() {
 }
 
 async function start() {
+  themeButton();
   if (houstonWanted()) { location.replace("houston.html"); return; }
   const nav = document.getElementById("nav");
   const link = (k, label) => { const a = el("a", { href: "#/" + k }, label); a.dataset.p = k; return a; };
