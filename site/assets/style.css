@@ -444,3 +444,10 @@ button.x-mini:hover{color:var(--bad);background:var(--line2)}
 @media (prefers-reduced-motion:reduce){.wl{animation:none}.wl-go{transition:none}}
 
 @media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .tabs{border-bottom:1px solid var(--line)}:root:where(:not([data-theme="light"])) .foot{border-top:1px solid var(--line)}}
+/* Side tab to the Card Capture tool: on the right edge, vertical on wide screens, a pill at the bottom on phones */
+.side-tool{position:fixed;right:0;top:50%;z-index:30;display:flex;align-items:center;gap:6px;writing-mode:vertical-rl;transform:translateY(-50%);padding:16px 9px;background:var(--fill);color:var(--on-fill);border-radius:10px 0 0 10px;font-weight:800;font-size:14px;letter-spacing:.02em;text-decoration:none;box-shadow:0 8px 20px -10px rgba(23,20,43,.5);transition:padding .2s,background-color .2s}
+.side-tool:hover,.side-tool:focus-visible{padding-right:14px;background:var(--hdr2)}
+.side-tool:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (max-width:700px){.side-tool{writing-mode:horizontal-tb;top:auto;bottom:calc(14px + env(safe-area-inset-bottom,0px));right:14px;transform:none;padding:10px 14px;border-radius:999px;font-size:13px}.side-tool:hover,.side-tool:focus-visible{padding-right:14px}}
+@media print{.side-tool{display:none}}
+@media (min-width:701px) and (max-width:1420px){main.wrap{padding-right:56px}}
