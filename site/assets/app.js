@@ -2211,7 +2211,7 @@ function showBrief(q) {
   const day = days[days.length - 1];
   const stories = picks.filter((r) => r.date === day).map((r) => ({ ...r, theme: briefTheme(r.title) }));
   const B = { step: Math.min(3, Math.max(1, +(q.get("step") || 1))), k: 0, filter: "", timer: null };
-  V = { page: "brief" };
+  V = { page: "brief", B };
   const STEP_MS = 9000;
   const stepper = el("div", { class: "bf-steps", role: "tablist", "aria-label": "Briefing steps" });
   const body = el("div", { class: "bf-body" });
@@ -2427,6 +2427,17 @@ function showBrief(q) {
         el("span", { class: "bf-acts" }, el("button", { type: "button", class: "bf-btn", onclick: () => { B.k = 0; go(1); } }, "↺ Replay"), el("a", { class: "bf-btn primary", href: "#/dashboard" }, "Go to the dashboard"))),
       el("div", { class: "bf-secs" }, cards));
   }
+  // ← → move between steps on the official and sectors pages (the stories page has its
+  // own handler, which steps through the cards and moves on after the last one). This
+  // one is registered first, so it sees the step a key press started on.
+  const onStepKey = (e) => {
+    if (!V || V.B !== B) return document.removeEventListener("keydown", onStepKey);   // left this briefing
+    if (B.step === 1 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.target.closest && e.target.closest("input,select,textarea")) return;
+    if (e.key === "ArrowRight" && B.step < 3) { e.preventDefault(); go(B.step + 1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); go(B.step - 1); }
+  };
+  document.addEventListener("keydown", onStepKey);
   go(B.step);
 }
 
@@ -2522,7 +2533,7 @@ async function start() {
   const nav = document.getElementById("nav");
   const link = (k, label) => { const a = el("a", { href: "#/" + k }, label); a.dataset.p = k; return a; };
   nav.append(link("daily", "Daily updates"), link("notifications", "Notifications"), link("macro", PAGES.macro.label),
-    link("states", PAGES.states.label), link("hd", "Human development"), link("surveys", "Surveys"), sectorsButton(), link("sources", "Sources"));
+    link("states", PAGES.states.label), sectorsButton(), link("hd", "Human development"), link("surveys", "Surveys"), link("sources", "Sources"));
   try {
     [G.meta, G.news] = await Promise.all([getJSON("meta"), getJSON("news")]);
   } catch (e) {
