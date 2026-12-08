@@ -58,7 +58,7 @@ def context():
     pems, seen = [], set()
     cert = der
     for _ in range(4):
-        m = re.search(rb"http://[A-Za-z0-9./-]+\.(?:lencr\.org|letsencrypt\.org)[A-Za-z0-9./-]*", cert)
+        m = re.search(rb"http://[a-z0-9]+\.i\.lencr\.org/", cert)   # the "CA Issuers" address
         if not m or m.group(0) in seen:
             break
         url = m.group(0).decode(); seen.add(m.group(0))
