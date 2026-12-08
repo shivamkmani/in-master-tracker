@@ -40,11 +40,12 @@ def context():
         urllib.request.urlopen(urllib.request.Request(BASE, headers={"User-Agent": UA}), timeout=30, context=ctx).read(100)
         log("TLS: verifies with the default trust store")
         return ctx
-    except ssl.SSLError as exc:
-        log("TLS: default verification failed:", exc)
     except OSError as exc:
-        log("TLS/connection error before verification:", exc)
-        raise
+        reason = getattr(exc, "reason", exc)
+        if not isinstance(reason, ssl.SSLError):
+            log("Connection error:", exc)
+            raise
+        log("TLS: default verification failed (expected, missing intermediate):", reason)
     # Read the leaf certificate without verifying, only to find its issuer URL.
     raw = ssl.create_default_context()
     raw.check_hostname = False
