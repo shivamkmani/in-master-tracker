@@ -53,14 +53,29 @@ def context():
     with socket.create_connection(("egazette.gov.in", 443), timeout=30) as s:
         with raw.wrap_socket(s, server_hostname="egazette.gov.in") as t:
             der = t.getpeercert(binary_form=True)
-    m = re.search(rb"http://[A-Za-z0-9./-]+\.lencr\.org/?", der)
-    if not m:
-        raise RuntimeError("no Let's Encrypt issuer URL in the certificate")
-    url = m.group(0).decode()
-    inter = urllib.request.urlopen(url, timeout=30).read()
-    log("TLS: fetched intermediate from", url, len(inter), "bytes")
-    ctx = ssl.create_default_context()
-    ctx.load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(inter))
+    # Follow issuer links up the chain (leaf -> intermediate -> any cross-signed
+    # certificate) until the normal trust store can verify the site.
+    pems, seen = [], set()
+    cert = der
+    for _ in range(4):
+        m = re.search(rb"http://[A-Za-z0-9./-]+\.(?:lencr\.org|letsencrypt\.org)[A-Za-z0-9./-]*", cert)
+        if not m or m.group(0) in seen:
+            break
+        url = m.group(0).decode(); seen.add(m.group(0))
+        cert = urllib.request.urlopen(url, timeout=30).read()
+        if cert.startswith(b"-----BEGIN"):
+            cert = ssl.PEM_cert_to_DER_cert(cert.decode())
+        pems.append(ssl.DER_cert_to_PEM_cert(cert))
+        log("TLS: fetched issuer certificate from", url, len(cert), "bytes")
+        ctx = ssl.create_default_context()
+        ctx.load_verify_locations(cadata="".join(pems))
+        try:
+            urllib.request.urlopen(urllib.request.Request(BASE, headers={"User-Agent": UA}), timeout=30, context=ctx).read(100)
+            log("TLS: verifies with", len(pems), "added certificate(s)")
+            return ctx
+        except OSError as exc:
+            log("TLS: still failing:", repr(getattr(exc, "reason", exc)))
+    raise RuntimeError("could not complete the certificate chain")
     return ctx
 
 
@@ -73,13 +88,13 @@ def get(opener, url):
     except urllib.error.HTTPError as exc:
         return exc.code, url, exc.read().decode("utf8", "ignore")
     except OSError as exc:
-        return None, url, str(exc)
+        return None, url, repr(exc)
 
 
 def describe(name, status, final, body):
     log("\n=== %s  status=%s  final=%s  bytes=%d" % (name, status, final, len(body)))
     if not status or status >= 400:
-        log("  body:", clean(body)[:300])
+        log("  body:", (clean(body) or body)[:300])
         return
     t = re.search(r"<title[^>]*>(.*?)</title>", body, re.S | re.I)
     log("  title:", clean(t.group(1)) if t else "-")
@@ -107,7 +122,7 @@ def main():
     opener.addheaders = [("User-Agent", UA), ("Accept", "text/html,*/*")]
     s, f, b = get(opener, BASE + "robots.txt")
     log("\n=== robots.txt status=%s" % s)
-    log(b[:800] if s == 200 else clean(b)[:200])
+    log(b[:800] if s == 200 else b[:300])
     s, f, home = get(opener, BASE)
     describe("home", s, f, home)
     if not s or s >= 400:
