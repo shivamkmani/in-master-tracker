@@ -1016,7 +1016,9 @@ async function loadNotes() {
   if (!G.notes) G.notes = await getJSON("notifications").catch(() => null);
   return G.notes;
 }
-const NOTE_TYPES = ["Gazette notification", "Act / rules", "Policy / guidelines", "Quality control order", "Draft / consultation", "Order / circular", "Public / trade notice"];
+/* "Part II-Section 3-Sub-Section (ii)" -> "Part II, s.3(ii)" */
+const shortPart = (p) => p.replace(/-Section\s*/i, ", s.").replace(/-Sub-Section\s*/i, "");
+const NOTE_TYPES = ["Gazette notification", "Act / rules", "Policy / guidelines", "Quality control order", "Draft / consultation", "Order / circular", "Public / trade notice", "Weekly gazette"];
 function showNotifications(q) {
   const app = document.getElementById("app");
   V = { page: "notifications" };
@@ -1072,10 +1074,11 @@ function showNotifications(q) {
     if (!rows.length) list.append(el("li", { class: "muted" }, "Nothing matches these filters. Try All dates or All, or clear the ministry and type filters."));
     for (const r of rows.slice(0, N.shown)) {
       list.append(el("li", null,
-        el("div", { class: "note-meta" }, el("span", null, r.dated ? dateLabel(r.d) : r.d ? "Listed " + dateLabel(r.d) : "Undated"), el("span", null, r.m)),
+        el("div", { class: "note-meta" }, el("span", null, r.dated ? dateLabel(r.d) : r.d ? "Listed " + dateLabel(r.d) : "Undated"), el("span", null, r.m + (r.dept ? " · " + r.dept : ""))),
         el("a", { href: r.u, target: "_blank", rel: "noopener" }, tidy(r.t)),
         el("div", { class: "note-tags" }, el("span", { class: "tag" }, r.ty), r.maj ? el("span", { class: "tag maj" }, "Major policy") : null,
-          r.no ? el("span", { class: "tag plain" }, "No. " + r.no) : null)));
+          r.part ? el("span", { class: "tag plain", title: r.part }, shortPart(r.part)) : null,
+          r.no ? el("span", { class: "tag plain" }, (r.no.startsWith("CG-") ? "" : "No. ") + r.no) : null)));
     }
     moreBox.replaceChildren(rows.length > N.shown ? el("button", { type: "button", onclick: () => { N.shown += 200; drawList(); } }, "Show more (" + (rows.length - N.shown).toLocaleString("en-IN") + " left)") : "");
   }
@@ -1089,7 +1092,7 @@ function showNotifications(q) {
     el("h1", null, "Notifications"),
     el("p", { class: "lede" }, "Gazette notifications, rules, policies, quality control orders, orders and trade notices, read daily from each ministry's own website and linked to the official PDF. Every item is kept; ‘Major policy’ hides appointments, vacancies, office orders and other routine items."),
     el("section", { class: "card" }, head, el("div", { class: "card-h" }, count, actions), list, moreBox),
-    el("p", { class: "muted small-note" }, "Covers " + ministries.join(", ") + ". Ministries on the government's shared DigiFootprint website platform (Power, MNRE, MeitY, Commerce, DPIIT, Labour, Textiles) don't allow automated reading, so they aren't included yet."));
+    el("p", { class: "muted small-note" }, "Every central ministry's Gazette of India notifications come from eGazette (Department of Publication), read daily and linked to the official PDF. Ministry websites add documents that aren't gazettes, such as DGFT's public and trade notices and circulars."));
   drawList();
 }
 

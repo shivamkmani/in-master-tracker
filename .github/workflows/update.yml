@@ -51,6 +51,10 @@ jobs:
         # A ministry site being down must not block the rest of the refresh.
         continue-on-error: true
         run: python pipeline/fetch_notifications.py
+      - name: Fetch Gazette of India notifications (eGazette, all ministries)
+        if: github.event_name != 'push' && inputs.sdg != true
+        continue-on-error: true
+        run: python pipeline/fetch_egazette.py
       - name: Fetch data
         if: github.event_name != 'push' && inputs.sdg != true
         run: |
