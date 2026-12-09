@@ -1119,6 +1119,12 @@ function pickLine(r) {
     meta.textContent ? meta : null);
 }
 
+/* Sector filter on Daily updates: the site's sectors, economy and trade, and the rest. */
+const PICK_SECTORS = [["macro", "Economy & trade"], ["finance", "Finance"], ["energy", "Energy"], ["semiconductors", "Semiconductors"],
+  ["electronics", "Electronics & tech"], ["pharma", "Pharma & health"], ["auto", "Auto"], ["chemicals", "Chemicals"],
+  ["textiles", "Textiles"], ["logistics", "Logistics"], ["other", "Other"]];
+const pickSectorLabel = (k) => (PICK_SECTORS.find(([x]) => x === k) || [k, k])[1];
+
 /* Keep the document's own order and section headings within a day. */
 function groupBySection(rows) {
   const out = new Map();
@@ -1140,7 +1146,7 @@ function showDaily(q) {
   const dates = [...byDate.keys()].sort();
   const today = localISO(new Date());
   const fallback = byDate.has(today) || !dates.length ? today : dates[dates.length - 1];
-  const D = { date: q.get("d") || fallback, q: q.get("q") || "", auto: !q.get("d") };
+  const D = { date: q.get("d") || fallback, q: q.get("q") || "", auto: !q.get("d"), sec: q.get("s") || "" };
   D.month = D.date.slice(0, 7);
   V = { page: "daily" };
 
@@ -1158,6 +1164,7 @@ function showDaily(q) {
     const p = new URLSearchParams();
     if (!D.auto) p.set("d", D.date);
     if (D.q) p.set("q", D.q);
+    if (D.sec) p.set("s", D.sec);
     history.replaceState(null, "", "#/daily" + (p.toString() ? "?" + p : ""));
   }
   function go(date) {
@@ -1214,8 +1221,23 @@ function showDaily(q) {
       main.append(el("p", { class: "empty" }, "No articles were picked on this day." + (prev ? " Use Earlier, or pick a marked day in the calendar." : "")));
       return;
     }
-    main.append(el("p", { class: "muted count" }, rows.length + (rows.length === 1 ? " article" : " articles")));
-    for (const [sec, list] of groupBySection(rows)) {
+    // Sector filter: chips for the sectors in this day's picks (tags come from the import).
+    const tagsOf = (r) => r.sectors && r.sectors.length ? r.sectors : ["other"];
+    const counts = new Map();
+    for (const r of rows) for (const t of tagsOf(r)) counts.set(t, (counts.get(t) || 0) + 1);
+    const order = PICK_SECTORS.map(([k]) => k).filter((k) => counts.has(k));
+    if (D.sec && !counts.has(D.sec)) order.push(D.sec);   // keep a chosen sector visible on a day without it
+    const shown = D.sec ? rows.filter((r) => tagsOf(r).includes(D.sec)) : rows;
+    main.append(el("div", { class: "pick-secs", role: "group", "aria-label": "Filter by sector" },
+      [["", "All", rows.length], ...order.map((k) => [k, pickSectorLabel(k), counts.get(k) || 0])].map(([k, label, n]) =>
+        el("button", { type: "button", class: "bf-chip" + (D.sec === k ? " on" : ""), "aria-pressed": String(D.sec === k),
+          onclick: () => { D.sec = k; save(); drawMain(); } }, label + " · " + n))));
+    main.append(el("p", { class: "muted count" }, D.sec
+      ? shown.length + " of " + rows.length + (rows.length === 1 ? " article" : " articles") + " · " + pickSectorLabel(D.sec)
+      : rows.length + (rows.length === 1 ? " article" : " articles")));
+    if (!shown.length) main.append(el("p", { class: "empty" }, "No " + pickSectorLabel(D.sec) + " articles on this day. ",
+      el("button", { type: "button", class: "link", onclick: () => { D.sec = ""; save(); drawMain(); } }, "Show all")));
+    for (const [sec, list] of groupBySection(shown)) {
       if (sec) main.append(el("h3", { class: "sec-h" }, sec));
       main.append(el("ul", { class: "news picks" }, list.map(pickLine)));
     }

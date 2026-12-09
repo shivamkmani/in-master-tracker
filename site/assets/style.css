@@ -451,3 +451,4 @@ button.x-mini:hover{color:var(--bad);background:var(--line2)}
 @media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .tabs{border-bottom:1px solid var(--line)}:root:where(:not([data-theme="light"])) .foot{border-top:1px solid var(--line)}}
 :root[data-theme="dark"] .tabs{border-bottom:1px solid var(--line)}:root[data-theme="dark"] .foot{border-top:1px solid var(--line)}
 @media (max-width:640px){.top-in{grid-template-columns:auto 1fr}.brand{grid-column:1}.top-r{grid-column:2}.stamp{display:none}.hdr-btn{min-height:32px;padding:5px 10px;font-size:12px}.hdr-btn.icon{width:32px}}
+.pick-secs{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}

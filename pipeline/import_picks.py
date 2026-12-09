@@ -286,9 +286,56 @@ def read_inbox():
     return adds, removes, files
 
 
+# Broader headline keywords than the news rules (which expect a full release), so
+# most picks land somewhere. "macro" is shown as Economy & trade on the site.
+PICK_RX = {k: re.compile(v, re.I) for k, v in {
+    "macro": r"\bgdp\b|inflation|\bcpi\b|\bwpi\b|\biip\b|fiscal|deficit|capex|capital expenditure|budget|\btax|\bgst\b|"
+             r"repo rate|interest rate|econom|investment|\bfdi\b|\btrade\b|tariff|export|import|dut(?:y|ies)|anti-dumping|"
+             r"\bfta\b|\bcepa\b|trade (?:deal|pact|agreement)|wage|\bjobs\b|employment|startup|manufactur|\bpli\b|msme",
+    "finance": r"\brbi\b|\bsebi\b|\bbank|nbfc|insur|\bloan|credit|\bgold\b|stock|equit|\bipo|mutual fund|capital gains|"
+               r"securities|\bbond|rupee|forex|payment|\bupi\b|fintech|derivative|lending|deposit",
+    "energy": r"\boil\b|\bgas\b|crude|\blng\b|\bpower\b|electricity|\bcoal\b|solar|renewable|\bwind\b|nuclear|green hydrogen|"
+              r"\bfuel|petrol|diesel|opec|refin|\bgrid\b",
+    "semiconductors": r"semiconductor|\bchips?\b|\bfab\b|polysilicon|wafer|\bosat\b",
+    "electronics": r"electronics|smartphone|\bmobile|laptop|display|\bai\b|artificial intelligence|data cent|telecom|\b5g\b|digital",
+    "pharma": r"pharma|\bdrugs?\b|medicine|\bapis?\b|vaccine|\bhealth|hospital|biosimilar|cdsco|fda|medical",
+    "auto": r"\bauto|vehicle|\bevs?\b|\bcars?\b|two-wheeler|truck|tyre|ncap",
+    "chemicals": r"chemical|fertili[sz]|petrochem|rubber|polymer|plastic|\bqco|\bdyes?\b",
+    "textiles": r"textile|apparel|garment|cotton|\byarn|fabric",
+    "logistics": r"logistic|\bports?\b|shipping|freight|railway|\brail\b|airport|aviation|airline|customs|warehous|highway",
+}.items()}
+
+
+def tag_sectors(items):
+    """Sector tags for the Daily updates filter, from the same keyword rules that
+    sort news into the sector pages (config/news.json)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import fetch_news  # noqa: E402  (imported here: only needed when writing)
+    for r in items:
+        text = r.get("title", "") + " " + (r.get("note", "") or "")
+        found = set(fetch_news.classify(r.get("title", ""), r.get("note", "") or ""))
+        found |= {k for k, rx in PICK_RX.items() if rx.search(text)}
+        if found:
+            r["sectors"] = sorted(found)
+        else:
+            r.pop("sectors", None)
+    return items
+
+
+def write(items):
+    payload = {"updated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), "items": tag_sectors(items)}
+    with open(OUT, "w", encoding="utf8") as fh:
+        json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     dry = "--dry-run" in sys.argv
+    if "--retag" in sys.argv:   # re-apply sector tags to every stored item
+        items = json.load(open(OUT, encoding="utf8")).get("items", [])
+        write(items)
+        print("picks: retagged %d items" % len(items))
+        return 0
     raw, name = load_source(args[0] if args else None)
     new = parse(raw) if raw is not None else []
     inbox, removes, inbox_files = read_inbox()
@@ -314,9 +361,7 @@ def main():
     # Empty fields are left out to keep the file small; the site treats a
     # missing field as empty.
     items = [{k: v for k, v in r.items() if v or k in ("date", "title")} for r in items]
-    payload = {"updated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), "items": items}
-    with open(OUT, "w", encoding="utf8") as fh:
-        json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
+    write(items)
     for path in inbox_files:
         os.remove(path)
     print("picks: %d items over %d days (%d from %s, %d from editor, %d removed)" % (
