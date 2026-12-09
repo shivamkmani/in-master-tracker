@@ -55,7 +55,11 @@ ROUTINE_RX = re.compile(r"acquisition of (?:the )?land|land acquisition|acquire 
                         r"section 3 ?\(?[a-d]\)? of the national highways|competent authority for land|\bcala\b|"
                         r"official language|rule 10 of the official|bye[- ]?election|returning officer|change of name|"
                         r"corrigendum|republication|summons|arbitrator|master plan|level crossing|"
-                        r"road (?:over|under) bridge|\b(?:rob|rub)s?\b|special railway project|doubling|new (?:broad gauge )?line", re.I)
+                        r"road (?:over|under) bridge|\b(?:rob|rub)s?\b|special railway project|doubling|new (?:broad gauge )?line|"
+                        r"right of user|pipelines \(acquisition|\bappt\b", re.I)
+# Most railway gazettes are steps in acquiring land (Railways Act sections 7A, 20A-20F),
+# often with cryptic titles; only rules, fares and policy count as major.
+RAILWAY_POLICY_RX = re.compile(r"\brules?\b|amendment|tariff|\bfares?\b|policy|regulations?|freight rate", re.I)
 # Highway land: the Ministry of Road Transport's "notification under Section 3A/3D"
 # are steps of acquiring land under the National Highways Act.
 HIGHWAY_LAND_RX = re.compile(r"section 3 ?\(?[a-j]\)?\b", re.I)
@@ -205,7 +209,8 @@ def kind_and_weight(r):
     else:
         typ = "Gazette notification"
     highway_land = re.search(r"road transport", r["ministry"], re.I) and HIGHWAY_LAND_RX.search(subj)
-    minor = (MINOR_RX.search(subj) or ROUTINE_RX.search(subj) or highway_land or "part i-section 2" in part or "part i-section 4" in part
+    railway_land = re.search(r"railways", r["ministry"], re.I) and not RAILWAY_POLICY_RX.search(subj)
+    minor = (MINOR_RX.search(subj) or ROUTINE_RX.search(subj) or highway_land or railway_land or "part i-section 2" in part or "part i-section 4" in part
              or "part ii-section 4" in part or "part iv" in part or "sub-section (iii)" in part
              or re.search(r"recruitment rules", subj, re.I))
     major = not minor and (typ in ("Act / rules", "Draft / consultation", "Quality control order")
