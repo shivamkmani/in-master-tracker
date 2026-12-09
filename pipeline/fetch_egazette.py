@@ -54,7 +54,11 @@ MAJOR_RX = re.compile(CFG["major_patterns"], re.I)
 ROUTINE_RX = re.compile(r"acquisition of (?:the )?land|land acquisition|acquire (?:the )?land|section 20 ?\(?[a-f]\)?|"
                         r"section 3 ?\(?[a-d]\)? of the national highways|competent authority for land|\bcala\b|"
                         r"official language|rule 10 of the official|bye[- ]?election|returning officer|change of name|"
-                        r"corrigendum|republication|summons|arbitrator|master plan", re.I)
+                        r"corrigendum|republication|summons|arbitrator|master plan|level crossing|"
+                        r"road (?:over|under) bridge|\b(?:rob|rub)s?\b|special railway project|doubling|new (?:broad gauge )?line", re.I)
+# Highway land: the Ministry of Road Transport's "notification under Section 3A/3D"
+# are steps of acquiring land under the National Highways Act.
+HIGHWAY_LAND_RX = re.compile(r"section 3 ?\(?[a-j]\)?\b", re.I)
 MINISTRY_SECTORS = [
     (r"petroleum|power|new and renewable|coal|atomic energy", ["energy"]),
     (r"pharmaceutical|health|ayush", ["pharma"]),
@@ -200,7 +204,8 @@ def kind_and_weight(r):
         typ = "Act / rules"
     else:
         typ = "Gazette notification"
-    minor = (MINOR_RX.search(subj) or ROUTINE_RX.search(subj) or "part i-section 2" in part or "part i-section 4" in part
+    highway_land = re.search(r"road transport", r["ministry"], re.I) and HIGHWAY_LAND_RX.search(subj)
+    minor = (MINOR_RX.search(subj) or ROUTINE_RX.search(subj) or highway_land or "part i-section 2" in part or "part i-section 4" in part
              or "part ii-section 4" in part or "part iv" in part or "sub-section (iii)" in part
              or re.search(r"recruitment rules", subj, re.I))
     major = not minor and (typ in ("Act / rules", "Draft / consultation", "Quality control order")
@@ -337,7 +342,7 @@ def main():
         import collections
         log("by ministry:", collections.Counter(g["m"] for g in found).most_common(15))
         log("by type:", collections.Counter((g["ty"], g["maj"]) for g in found).most_common())
-        for g in found[:12]:
+        for g in found:
             log("  ", g["d"], "|", g["m"][:28], "|", g["ty"], "|", "MAJ" if g["maj"] else "min", "|", g["t"][:90])
     json.dump(data, open(OUT, "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
     return 0

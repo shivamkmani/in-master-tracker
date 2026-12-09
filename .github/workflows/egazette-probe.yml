@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check eGazette
-        run: python pipeline/fetch_egazette.py --debug --days 2
+        run: python pipeline/fetch_egazette.py --debug --days 3
       - uses: actions/upload-artifact@v4
         with:
           name: egazette-report
