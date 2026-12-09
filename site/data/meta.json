@@ -105,6 +105,27 @@
    "url": "https://esankhyiki.mospi.gov.in/",
    "frequency": "Annual",
    "note": "US$ million, financial year. National only: this series has no state split."
+  },
+  "certin": {
+   "title": "Cyber security incidents handled by CERT-In",
+   "publisher": "CERT-In",
+   "url": "https://pib.gov.in/PressReleasePage.aspx?PRID=2244504",
+   "frequency": "Annual",
+   "note": "Incidents reported to and tracked by CERT-In (MeitY) in each calendar year, as given by the Ministry of Home Affairs. Entered from the release."
+  },
+  "rbi_software": {
+   "title": "Survey on computer software and IT-enabled services exports",
+   "publisher": "RBI",
+   "url": "https://rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=61562",
+   "frequency": "Annual",
+   "note": "Excludes sales through overseas commercial presence. US$ billion at the year's average exchange rate. Entered from the release."
+  },
+  "trai": {
+   "title": "Telecom and internet subscribers, data use",
+   "publisher": "TRAI",
+   "url": "https://www.trai.gov.in/sites/default/files/2026-12/PR_No168of2026.pdf",
+   "frequency": "Quarterly",
+   "note": "From TRAI's quarterly Indian Telecom Services Performance Indicators release. Entered from the release; quarters are financial-year quarters."
   }
  },
  "status": {

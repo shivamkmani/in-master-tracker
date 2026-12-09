@@ -54,20 +54,31 @@ const PAGES = {
   },
   tech: {
     label: "AI & tech policy", news: "tech",
-    lede: "AI, data protection, platform and cyber rules, copyright and telecom: developments in India and abroad, with official data on digital services output and prices.",
-    caveat: "Official data on AI itself is thin. These figures are MoSPI's Index of Service Production for IT, telecom and broadcasting (base 2022-23, monthly), consumer prices for information and communication, and wholesale prices for computers and telecom equipment. Internet use and phone ownership by state and district are on the Human development page.",
+    lede: "AI, data protection, platform and cyber rules, copyright and telecom: developments in India and abroad, with official data on the digital economy, connectivity, cyber security and hardware.",
+    caveat: "Official data on AI itself is thin, so this page gathers the closest official measures. Service output is MoSPI's Index of Service Production (base 2022-23). Software exports, telecom figures and cyber incidents are entered from RBI, TRAI and CERT-In releases. Digital access by state is Harvard's NFHS-5 based estimate for 2019-21, a snapshot rather than a trend; districts are on the Human development page.",
     presets: [
-      ["IT services output", { ds: ["isp"], seg: /^IT & computer/, ind: /growth/, freq: "Monthly" }],
-      ["Telecom and broadcasting output", { ds: ["isp"], seg: /^(Telecommunication|Information and Broadcasting)$/, ind: /growth/, freq: "Monthly" }],
-      ["Digital services output, all", { ds: ["isp"], ind: /index/i, freq: "Monthly" }],
-      ["Information & communication prices", { ds: ["cpi"], ind: /CPI inflation/, freq: "Monthly" }],
-      ["Computer and telecom equipment prices", { ds: ["wpi"], freq: "Monthly" }],
+      ["IT services output", { ds: ["isp"], seg: /^IT & computer/, ind: /growth/, freq: "Monthly" }, "Digital economy"],
+      ["Telecom and broadcasting output", { ds: ["isp"], seg: /^(Telecommunication|Information and Broadcasting)$/, ind: /growth/, freq: "Monthly" }, "Digital economy"],
+      ["R&D and professional services output", { ds: ["isp"], seg: /^Professional/, ind: /growth/, freq: "Monthly" }, "Digital economy"],
+      ["Software services exports", { ds: ["rbi_software"], ind: /^Exports$/, freq: "Annual" }, "Digital economy"],
+      ["Electronic goods trade", { ds: ["rbi_commodity"], freq: "Annual" }, "Digital economy"],
+      ["Internet subscribers", { ds: ["trai"], seg: /^Internet$/, freq: "Quarterly" }, "Connectivity & access"],
+      ["Mobile data use", { ds: ["trai"], seg: /^Mobile data$/, freq: "Quarterly" }, "Connectivity & access"],
+      ["Internet use by state", { ds: ["ipi_sdg"], ind: /^Internet use$/, freq: "Annual" }, "Connectivity & access"],
+      ["Mobile phone ownership by state", { ds: ["ipi_sdg"], ind: /mobile phone/i, freq: "Annual" }, "Connectivity & access"],
+      ["Cyber incidents handled", { ds: ["certin"], freq: "Annual" }, "Cyber security"],
+      ["Electronics production index", { ds: ["iip"], ind: /IIP growth/, freq: "Monthly" }, "Hardware"],
+      ["Computer and telecom hardware GVA by state", { ds: ["asi"], ind: /^Gross Value Added$/, seg: /^NIC 26[23]:/, freq: "Annual" }, "Hardware"],
+      ["Electronics hardware jobs by state", { ds: ["asi"], ind: /Persons Engaged/, seg: /^NIC 26:/, freq: "Annual" }, "Hardware"],
+      ["Information & communication prices", { ds: ["cpi"], ind: /CPI inflation/, freq: "Monthly" }, "Prices"],
+      ["Hardware wholesale prices", { ds: ["wpi"], freq: "Monthly" }, "Prices"],
     ],
     tiles: [
       ["IT services output growth", (r) => r.ds === "isp" && /^IT & computer/.test(r.seg) && /growth/.test(r.ind), "%", "IT services output"],
-      ["Telecom output growth", (r) => r.ds === "isp" && r.seg === "Telecommunication" && /growth/.test(r.ind), "%", "Telecom and broadcasting output"],
+      ["Software services exports, US$ bn", (r) => r.ds === "rbi_software" && r.seg === "Software services", "", "Software services exports"],
+      ["Internet subscribers, million", (r) => r.ds === "trai" && r.ind === "Internet subscribers", "", "Internet subscribers"],
+      ["Cyber incidents handled", (r) => r.ds === "certin", "", "Cyber incidents handled"],
       ["Info & comms inflation", (r) => r.ds === "cpi" && /inflation/.test(r.ind), "%", "Information & communication prices"],
-      ["Computer prices (WPI)", (r) => r.ds === "wpi" && /Computers and Peripheral/.test(r.seg), "", "Computer and telecom equipment prices"],
     ],
   },
   logistics: {
@@ -589,8 +600,14 @@ function renderBuilder() {
   const freqs = uniq(V.rows.map((r) => r.f));
   const order = ["Annual", "Quarterly", "Monthly"].filter((f) => freqs.includes(f));
 
-  const presets = el("div", { class: "chips" }, PAGES[V.page].presets.map(([name, p]) =>
-    el("button", { type: "button", class: V.preset === name ? "on" : "", onclick: () => { V.preset = name; applyPreset(p); renderBuilder(); } }, name)));
+  // Presets may carry a group name (third item); grouped pages show them under small headings.
+  const presetBtn = ([name, p]) => el("button", { type: "button", class: V.preset === name ? "on" : "", onclick: () => { V.preset = name; applyPreset(p); renderBuilder(); } }, name);
+  const allPresets = PAGES[V.page].presets;
+  const groups = uniq(allPresets.map((x) => x[2]).filter(Boolean));
+  const presets = groups.length
+    ? el("div", { class: "preset-groups" }, groups.map((g) => el("div", { class: "preset-group" },
+        el("span", { class: "pg-label" }, g), el("div", { class: "chips" }, allPresets.filter((x) => x[2] === g).map(presetBtn)))))
+    : el("div", { class: "chips" }, allPresets.map(presetBtn));
 
   const freqSel = el("select", { "aria-label": "Frequency", onchange: (e) => { s.freq = e.target.value; s.ds = []; s.seg = []; s.ind = []; V.preset = null; V.sort = null; renderBuilder(); } },
     order.map((f) => el("option", { value: f, selected: f === s.freq }, f)));
@@ -1001,10 +1018,42 @@ async function showData(page, q) {
     P.nonSector ? null : el("div", { class: "focus" }, el("label", { htmlFor: "focus" }, "Focus state"), focusSel),
     // Chart and table in the centre; headline figures left, developments right.
     ((tl) => el("div", { class: "page3" + (tl ? "" : " no-rail") }, tl ? el("div", { class: "rail" }, tl) : null,
-      el("div", { class: "center" }, V.builder), el("div", { class: "rail-r" }, V.newsHost)))(
+      el("div", { class: "center" }, V.builder, dataGuide(rows, page)), el("div", { class: "rail-r" }, V.newsHost)))(
       page === "macro" ? tiles(rows, false) : P.tiles ? tiles(rows, false, P.tiles, page) : null),
   ].filter(Boolean));
   renderBuilder(); renderNews();
+}
+
+/* "What's on this page": every dataset behind the page, its coverage and source, and a
+   button that opens it in the table builder (via the first preset that uses it). */
+function dataGuide(rows, page) {
+  const byDs = new Map();
+  for (const r of rows) {
+    if (!byDs.has(r.ds)) byDs.set(r.ds, { geos: new Set(), series: new Set(), periods: [], f: new Set() });
+    const d = byDs.get(r.ds);
+    d.geos.add(r.geo); d.series.add(r.seg + "\u0001" + r.ind); d.periods.push(r.p); d.f.add(r.f);
+  }
+  const P = PAGES[page];
+  const body = el("tbody", null, [...byDs].map(([ds, d]) => {
+    const m = G.meta.datasets[ds] || { title: ds };
+    const ps = d.periods.slice().sort(), f = [...d.f][0];
+    const span = ps.length ? (ps[0] === ps[ps.length - 1] ? periodLabel(ps[0], f) : periodLabel(ps[0], f) + " to " + periodLabel(ps[ps.length - 1], f)) : "";
+    const states = [...d.geos].filter((g) => g !== "All India").length;
+    const preset = P.presets.find(([, p]) => (p.ds || []).includes(ds));
+    return el("tr", null,
+      el("td", null, el("b", null, m.title), el("small", null, (m.publisher || "") + (m.url ? " · " : ""), m.url ? el("a", { href: m.url, target: "_blank", rel: "noopener" }, "source") : null)),
+      el("td", null, [...d.f].join(", ")),
+      el("td", { class: "nowrap" }, span),
+      el("td", null, states ? states + " states" + (d.geos.has("All India") ? " and India" : "") : "India"),
+      el("td", { class: "n" }, String(d.series.size)),
+      el("td", null, preset ? el("button", { type: "button", onclick: () => {
+        V.preset = preset[0]; applyPreset(preset[1]); renderBuilder(); V.builder.scrollIntoView({ behavior: "smooth", block: "start" });
+      } }, "Open") : null));
+  }));
+  return el("details", { class: "card guide" },
+    el("summary", null, el("b", null, "What's on this page"), el("span", { class: "muted" }, " · " + byDs.size + (byDs.size === 1 ? " dataset" : " datasets") + ", with coverage and sources")),
+    el("div", { class: "tablebox" }, el("table", { class: "src-table guide-t" },
+      el("thead", null, el("tr", null, ["Dataset", "Frequency", "Period", "Geography", "Series", ""].map((t) => el("th", null, t)))), body)));
 }
 
 function showSources() {

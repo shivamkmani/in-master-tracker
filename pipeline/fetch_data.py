@@ -100,9 +100,39 @@ COMMODITY_RX = {
 }
 CPI_TRANSPORT = re.compile(r"^transport$", re.I)
 # AI & tech policy page: digital services output and prices, and IT hardware prices.
-ISP_TECH = re.compile(r"^(it & computer related services|telecommunication|information and broadcasting)$", re.I)
+ISP_TECH = re.compile(r"^(it & computer related services|telecommunication|information and broadcasting|"
+                      r"professional, scientific & technical services including r & d)$", re.I)
 CPI_TECH = re.compile(r"^information and communication$", re.I)
-WPI_TECH = re.compile(r"computers and peripheral|communication equipment", re.I)
+WPI_TECH = re.compile(r"computer|communication equipment|consumer electronics|electronic components|wires and cables", re.I)
+IIP_TECH = re.compile(r"computer, electronic", re.I)
+ASI_TECH = re.compile(r"^NIC 26[1-4]?:")
+COMMODITY_TECH = re.compile(r"^electronic goods$", re.I)
+TECH_FIGURES = os.path.join(ROOT, "config", "tech_figures.json")
+HD_DIGITAL = ("Internet Use", "Own Mobile Phone (Women)", "Own Mobile Phone (Men)")
+
+
+def tech_extra_rows():
+    """Digital access by state (Harvard India Policy Insights, already on the
+    Human development page) and official figures entered from releases."""
+    rows = []
+    hd_path = os.path.join(DATA, "hd.json")
+    if os.path.exists(hd_path):
+        hd = json.load(open(hd_path, encoding="utf8"))
+        names = [i["name"] for i in hd["indicators"]]
+        for ind in HD_DIGITAL:
+            if ind not in names:
+                continue
+            k = names.index(ind)
+            label = ind.replace("Use", "use").replace("Own Mobile Phone", "Owns a mobile phone")
+            for st in hd["states"] + [{"name": INDIA, "mean": hd["india"]["mean"]}]:
+                v = (st.get("mean") or [None] * len(names))[k]
+                if v is not None:
+                    rows.append(["ipi_sdg", st["name"], "Digital access", label, "% of people", "2019-21", v])
+    if os.path.exists(TECH_FIGURES):
+        cfg = json.load(open(TECH_FIGURES, encoding="utf8"))
+        DATASETS.update(cfg.get("datasets", {}))
+        rows += [list(r) for r in cfg.get("rows", [])]
+    return rows
 
 
 def num(value):
@@ -461,7 +491,10 @@ def main():
               get("asi_" + sector, sector, "asi") + sel(iip, IIP_RX[sector]) + sel(wpi, WPI_RX[sector])
               + sel(commodity, COMMODITY_RX[sector])
               + (sel(india_cpi + state_cpi, sector_cpi[sector]) if sector in sector_cpi else []), status)
-    write("tech", "AI & tech policy", sel(isp, ISP_TECH) + sel(india_cpi + state_cpi, CPI_TECH) + sel(wpi, WPI_TECH), status)
+    write("tech", "AI & tech policy",
+          sel(isp, ISP_TECH) + sel(india_cpi + state_cpi, CPI_TECH) + sel(wpi, WPI_TECH) + sel(iip, IIP_TECH)
+          + sel(get("asi_electronics", "electronics", "asi"), ASI_TECH) + sel(commodity, COMMODITY_TECH)
+          + tech_extra_rows(), status)
     write("logistics", "Logistics", sel(isp, ISP_LOGISTICS) + get("gsva_logistics", "logistics", "gsva"), status)
     write("finance", "Financial sector",
           [r for r in get("nas", "macro", "nas") if NAS_FINANCE.search(r[2])]

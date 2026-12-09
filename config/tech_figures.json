@@ -1,0 +1,29 @@
+{
+  "_comment": "Official figures for the AI & tech policy page that are published only in press releases or reports, entered by hand. One row per figure: dataset key, geography, segment, indicator, unit, period, value, and the release it came from. Add a row when a new release comes out; the daily update carries them onto the page.",
+  "datasets": {
+    "certin": {"title": "Cyber security incidents handled by CERT-In", "publisher": "CERT-In", "url": "https://pib.gov.in/PressReleasePage.aspx?PRID=2244504", "frequency": "Annual", "note": "Incidents reported to and tracked by CERT-In (MeitY) in each calendar year, as given by the Ministry of Home Affairs. Entered from the release."},
+    "rbi_software": {"title": "Survey on computer software and IT-enabled services exports", "publisher": "RBI", "url": "https://rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=61562", "frequency": "Annual", "note": "Excludes sales through overseas commercial presence. US$ billion at the year's average exchange rate. Entered from the release."},
+    "trai": {"title": "Telecom and internet subscribers, data use", "publisher": "TRAI", "url": "https://www.trai.gov.in/sites/default/files/2026-12/PR_No168of2026.pdf", "frequency": "Quarterly", "note": "From TRAI's quarterly Indian Telecom Services Performance Indicators release. Entered from the release; quarters are financial-year quarters."}
+  },
+  "rows": [
+    ["certin", "All India", "Cyber security", "Incidents handled", "Number", "2021", 1402809],
+    ["certin", "All India", "Cyber security", "Incidents handled", "Number", "2022", 1391457],
+    ["certin", "All India", "Cyber security", "Incidents handled", "Number", "2023", 1592917],
+    ["certin", "All India", "Cyber security", "Incidents handled", "Number", "2024", 2041360],
+    ["certin", "All India", "Cyber security", "Incidents handled", "Number", "2025", 2944248],
+
+    ["rbi_software", "All India", "Software services", "Exports", "US$ bn", "2025-26", 221.4],
+    ["rbi_software", "All India", "Computer services", "Exports", "US$ bn", "2024-25", 138.1],
+    ["rbi_software", "All India", "Computer services", "Exports", "US$ bn", "2025-26", 153.4],
+    ["rbi_software", "All India", "Computer services", "Share of software services exports", "%", "2024-25", 67.4],
+    ["rbi_software", "All India", "Computer services", "Share of software services exports", "%", "2025-26", 69.3],
+
+    ["trai", "All India", "Internet", "Internet subscribers", "Million", "2026-27 Q2", 1133.54],
+    ["trai", "All India", "Internet", "Wireless internet subscribers", "Million", "2026-27 Q2", 1084.63],
+    ["trai", "All India", "Internet", "Wired internet subscribers", "Million", "2026-27 Q2", 48.91],
+    ["trai", "All India", "Mobile data", "Mobile data subscribers", "Million", "2026-27 Q1", 1045.55],
+    ["trai", "All India", "Mobile data", "Mobile data subscribers", "Million", "2026-27 Q2", 1064.93],
+    ["trai", "All India", "Mobile data", "Mobile data used", "Petabytes", "2026-27 Q1", 84424],
+    ["trai", "All India", "Mobile data", "Mobile data used", "Petabytes", "2026-27 Q2", 88785]
+  ]
+}
