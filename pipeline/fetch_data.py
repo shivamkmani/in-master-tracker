@@ -99,6 +99,10 @@ COMMODITY_RX = {
     "chemicals": re.compile(r"chemical|dyeing|fertilisers|artificial resins|plastic", re.I),
 }
 CPI_TRANSPORT = re.compile(r"^transport$", re.I)
+# AI & tech policy page: digital services output and prices, and IT hardware prices.
+ISP_TECH = re.compile(r"^(it & computer related services|telecommunication|information and broadcasting)$", re.I)
+CPI_TECH = re.compile(r"^information and communication$", re.I)
+WPI_TECH = re.compile(r"computers and peripheral|communication equipment", re.I)
 
 
 def num(value):
@@ -424,7 +428,7 @@ def main():
             print("FAILED ASI: %s" % exc)
 
     prior = {n: previous(n) for n in ("macro", "states", "semiconductors", "electronics", "logistics", "textiles", "pharma",
-                                      "energy", "auto", "chemicals")}
+                                      "energy", "auto", "chemicals", "tech")}
 
     def get(part, file, ds):
         """Fresh rows if this run got them, else last good rows for that dataset.
@@ -457,6 +461,7 @@ def main():
               get("asi_" + sector, sector, "asi") + sel(iip, IIP_RX[sector]) + sel(wpi, WPI_RX[sector])
               + sel(commodity, COMMODITY_RX[sector])
               + (sel(india_cpi + state_cpi, sector_cpi[sector]) if sector in sector_cpi else []), status)
+    write("tech", "AI & tech policy", sel(isp, ISP_TECH) + sel(india_cpi + state_cpi, CPI_TECH) + sel(wpi, WPI_TECH), status)
     write("logistics", "Logistics", sel(isp, ISP_LOGISTICS) + get("gsva_logistics", "logistics", "gsva"), status)
     write("finance", "Financial sector",
           [r for r in get("nas", "macro", "nas") if NAS_FINANCE.search(r[2])]

@@ -297,7 +297,10 @@ PICK_RX = {k: re.compile(v, re.I) for k, v in {
     "energy": r"\boil\b|\bgas\b|crude|\blng\b|\bpower\b|electricity|\bcoal\b|solar|renewable|\bwind\b|nuclear|green hydrogen|"
               r"\bfuel|petrol|diesel|opec|refin|\bgrid\b",
     "semiconductors": r"semiconductor|\bchips?\b|\bfab\b|polysilicon|wafer|\bosat\b",
-    "electronics": r"electronics|smartphone|\bmobile|laptop|display|\bai\b|artificial intelligence|data cent|telecom|\b5g\b|digital",
+    "electronics": r"electronics|smartphone|\bmobile phones?\b|laptop|display panel",
+    "tech": r"\bai\b|artificial intelligence|genai|generative|\bllms?\b|deepfake|\bdpdp\b|data protection|privacy|personal data|"
+            r"it rules|intermediar|cyber|data cent|digital|copyright|online gaming|indiaai|telecom|\btrai\b|\b5g\b|satcom|spectrum|"
+            r"\bmeity\b|\bgpus?\b|semiconductor mission|startup|platform|internet|software|\bsaas\b|\bit services|cloud",
     "pharma": r"pharma|\bdrugs?\b|medicine|\bapis?\b|vaccine|\bhealth|hospital|biosimilar|cdsco|fda|medical",
     "auto": r"\bauto|vehicle|\bevs?\b|\bcars?\b|two-wheeler|truck|tyre|ncap",
     "chemicals": r"chemical|fertili[sz]|petrochem|rubber|polymer|plastic|\bqco|\bdyes?\b",

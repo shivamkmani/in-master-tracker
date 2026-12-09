@@ -52,6 +52,24 @@ const PAGES = {
       ["Exports and imports", { ds: ["rbi_commodity"], freq: "Annual" }],
     ],
   },
+  tech: {
+    label: "AI & tech policy", news: "tech",
+    lede: "AI, data protection, platform and cyber rules, copyright and telecom: developments in India and abroad, with official data on digital services output and prices.",
+    caveat: "Official data on AI itself is thin. These figures are MoSPI's Index of Service Production for IT, telecom and broadcasting (base 2022-23, monthly), consumer prices for information and communication, and wholesale prices for computers and telecom equipment. Internet use and phone ownership by state and district are on the Human development page.",
+    presets: [
+      ["IT services output", { ds: ["isp"], seg: /^IT & computer/, ind: /growth/, freq: "Monthly" }],
+      ["Telecom and broadcasting output", { ds: ["isp"], seg: /^(Telecommunication|Information and Broadcasting)$/, ind: /growth/, freq: "Monthly" }],
+      ["Digital services output, all", { ds: ["isp"], ind: /index/i, freq: "Monthly" }],
+      ["Information & communication prices", { ds: ["cpi"], ind: /CPI inflation/, freq: "Monthly" }],
+      ["Computer and telecom equipment prices", { ds: ["wpi"], freq: "Monthly" }],
+    ],
+    tiles: [
+      ["IT services output growth", (r) => r.ds === "isp" && /^IT & computer/.test(r.seg) && /growth/.test(r.ind), "%", "IT services output"],
+      ["Telecom output growth", (r) => r.ds === "isp" && r.seg === "Telecommunication" && /growth/.test(r.ind), "%", "Telecom and broadcasting output"],
+      ["Info & comms inflation", (r) => r.ds === "cpi" && /inflation/.test(r.ind), "%", "Information & communication prices"],
+      ["Computer prices (WPI)", (r) => r.ds === "wpi" && /Computers and Peripheral/.test(r.seg), "", "Computer and telecom equipment prices"],
+    ],
+  },
   logistics: {
     label: "Logistics", news: "logistics",
     lede: "Monthly service output by transport mode, and state value added for transport and storage.",
@@ -1124,7 +1142,7 @@ function pickLine(r) {
 
 /* Sector filter on Daily updates: the site's sectors, economy and trade, and the rest. */
 const PICK_SECTORS = [["macro", "Economy & trade"], ["finance", "Finance"], ["energy", "Energy"], ["semiconductors", "Semiconductors"],
-  ["electronics", "Electronics & tech"], ["pharma", "Pharma & health"], ["auto", "Auto"], ["chemicals", "Chemicals"],
+  ["electronics", "Electronics"], ["tech", "AI & tech policy"], ["pharma", "Pharma & health"], ["auto", "Auto"], ["chemicals", "Chemicals"],
   ["textiles", "Textiles"], ["logistics", "Logistics"], ["other", "Other"]];
 const pickSectorLabel = (k) => (PICK_SECTORS.find(([x]) => x === k) || [k, k])[1];
 
