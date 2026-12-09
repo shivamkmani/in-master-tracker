@@ -135,13 +135,14 @@ class Site:
 
 
 def form_state(body):
-    """Hidden ASP.NET fields to send back with a postback."""
+    """Hidden ASP.NET fields and filled-in text boxes, sent back with a postback
+    (the server re-checks the date boxes on every page turn)."""
     out = {}
     for tag in re.findall(r"<input[^>]+>", body, re.I):
         n = re.search(r'name="([^"]+)"', tag)
         t = re.search(r'type="([^"]+)"', tag, re.I)
         v = re.search(r'value="([^"]*)"', tag)
-        if n and t and t.group(1).lower() == "hidden":
+        if n and t and t.group(1).lower() in ("hidden", "text"):
             out[n.group(1)] = html.unescape(v.group(1)) if v else ""
     return out
 
@@ -249,7 +250,9 @@ def search(site, start, end):
         if DEBUG and pages == 1:
             log("RESULTS url:", site.url, "rows on page 1:", len(got))
             log("RESULTS totals:", re.findall(r"Total[^<]{0,40}", clean(page))[:3])
-            log("RESULTS pager links:", re.findall(r"__doPostBack\('([^']+)','([^']*)'\)", page)[:30])
+            log("RESULTS pager links:", re.findall(r"__doPostBack\('([^']+)','([^']*)'\)", page.replace("&#39;", "'"))[:30])
+            i = page.find("Page$")
+            log("RESULTS pager html:", page[max(0, i - 300):i + 300].replace("\n", " ") if i >= 0 else "-")
             log("RESULTS inputs:", sorted(set(re.findall(r'<input[^>]+name="([^"]+)"', page)))[:40])
             for g in got[:3]:
                 log("RESULTS row:", g)
@@ -262,6 +265,8 @@ def search(site, start, end):
             break
         data = form_state(page)
         data.update(nxt)
+        if DEBUG:
+            log("PAGE", pages + 1, "postback:", nxt, "| fields sent:", sorted(k for k in data if not k.startswith("__VIEWSTATE")))
         page = site.go(site.url, data)
     return results, pages
 
