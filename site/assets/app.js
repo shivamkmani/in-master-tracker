@@ -969,7 +969,7 @@ async function showHome() {
   document.getElementById("app").replaceChildren(
     el("div", { class: "home-h" },
       el("h1", null, "Home"),
-      el("div", { class: "home-h-r" }, el("p", { class: "muted" }, longDate(today) + ". Official data refreshed " + updated + "."),
+      el("div", { class: "home-h-r" }, el("p", { class: "muted" }, (myFirst() ? greeting() + ", " + myFirst() + ". " : "") + longDate(today) + ". Official data refreshed " + updated + "."),
         el("a", { class: "brief-link", href: "#/brief" }, "▶ Today's briefing"), marketsToggle())),
     G.marketsHost,
     // Three columns: macro figures down the left, daily updates in the middle,
@@ -977,7 +977,7 @@ async function showHome() {
     el("div", { class: "dash" },
       el("div", { class: "dash-left" }, tiles(macro, true, TILE_DEFS.filter(([label]) => label !== "GDP growth, annual"))),
       el("div", { class: "dash-main" }, daily),
-      el("div", { class: "dash-right" }, await storyCard(), topVotedCard(), devs)));
+      el("div", { class: "dash-right" }, await storyCard(), forYouCard(), topVotedCard(), devs)));
 }
 
 /* ---------- pages ---------- */
@@ -1198,16 +1198,19 @@ function pickLine(r) {
 }
 
 
-/* ---------- importance votes ----------
+/* ---------- importance votes and personal settings ----------
    Colleagues vote ▲/▼ with fine-grained tokens (Issues only, this repo) that the owner
-   hands out. A vote is a comment on one locked GitHub issue; pipeline/tally_votes.py
-   turns them into data/votes.json at each update, and the page adds newer comments
-   live from GitHub's API. data/voters.json maps each token's fingerprint to a name.
-   Everyone sees the counts; who voted how is shown only to signed-in voters. */
+   hands out; data/voters.json lists the fingerprints allowed. A vote, and a profile
+   (first name and last initial), are comments on one locked GitHub issue;
+   pipeline/tally_votes.py tallies them into data/votes.json at each update and the page
+   adds newer comments live. Full names and interests stay in the voter's browser.
+   Everyone sees the counts; who voted how shows only to signed-in voters. */
 const VOTE_KEY = "imt-vote";
-const VT = { data: { items: {} }, voters: [], token: null, name: null, fp: null, issue: null, ready: false };
+const VT = { data: { items: {}, names: {} }, voters: [], token: null, fp: null, profile: null, issue: null, ready: false };
 const voteOwner = () => REPO.split("/")[0].toLowerCase();   // REPO is defined further down
 const VOTE_RX = /^vote item=([0-9a-f]{6,16}) value=(-1|0|1) voter=([0-9a-f]{16})\b/;
+const PROFILE_RX = /^voter fp=([0-9a-f]{16}) name=([^\n]{1,40}?) initial=(\S?)\s*(?:\n|$)/;
+const cleanName = (n) => (n || "").replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 30);
 /* Stable id for any item: FNV-1a of its link (or title when it has none). */
 function voteId(url, title) {
   const key = url || title || "";
@@ -1219,22 +1222,30 @@ async function sha256hex(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+function saveVoter() {
+  try { localStorage.setItem(VOTE_KEY, JSON.stringify({ token: VT.token, fp: VT.fp, profile: VT.profile })); } catch (e) { /* this visit only */ }
+}
+const myFirst = () => (VT.token && VT.profile && VT.profile.first) || "";
 async function loadVotes() {
   if (VT.ready) return;
   const [data, voters] = await Promise.all([getJSON("votes").catch(() => null), getJSON("voters").catch(() => null)]);
-  if (data) { VT.data = data; VT.data.items = data.items || {}; VT.issue = data.issue || null; }
+  if (data) { VT.data = data; VT.data.items = data.items || {}; VT.data.names = data.names || {}; VT.issue = data.issue || null; }
   VT.voters = (voters && voters.voters) || [];
   try {
     const saved = JSON.parse(localStorage.getItem(VOTE_KEY) || "null");
-    if (saved && VT.voters.some((v) => v.fp === saved.fp)) Object.assign(VT, { token: saved.token, name: saved.name, fp: saved.fp });
+    if (saved && VT.voters.some((v) => v.fp === saved.fp)) Object.assign(VT, { token: saved.token, fp: saved.fp, profile: saved.profile || null });
   } catch (e) { /* no saved sign-in */ }
   VT.ready = true;
   liveMerge();
 }
-/* Votes cast since the last tally, read straight from the issue. */
+function nameOf(fp) {
+  if (fp === VT.fp && myFirst()) return VT.data.names[fp] || myFirst();
+  return VT.data.names[fp] || ((VT.voters.find((v) => v.fp === fp) || {}).name || "Voter").split(" ")[0];
+}
+/* Votes and profiles posted since the last tally, read straight from the issue. */
 async function liveMerge() {
   if (!VT.issue) return;
-  const names = Object.fromEntries(VT.voters.map((v) => [v.fp, v.name]));
+  const allowed = new Set(VT.voters.map((v) => v.fp));
   const headers = { Accept: "application/vnd.github+json" };
   if (VT.token) headers.Authorization = "Bearer " + VT.token;
   let changed = false;
@@ -1246,13 +1257,16 @@ async function liveMerge() {
       if (!r.ok) break;
       const batch = await r.json();
       for (const c of batch) {
-        const m = VOTE_RX.exec((c.body || "").trim());
-        const name = m && names[m[3]];
-        if (!name || (c.user && c.user.login || "").toLowerCase() !== voteOwner()) continue;
+        if ((c.user && c.user.login || "").toLowerCase() !== voteOwner()) continue;
+        const body = (c.body || "").trim();
+        const pm = PROFILE_RX.exec(body);
+        if (pm && allowed.has(pm[1])) { VT.data.names[pm[1]] = cleanName(pm[2]) || "Voter"; changed = true; continue; }
+        const m = VOTE_RX.exec(body);
+        if (!m || !allowed.has(m[3])) continue;
         const votes = VT.data.items[m[1]] || (VT.data.items[m[1]] = {});
-        const prev = votes[name];
+        const prev = votes[m[3]];
         if (prev && prev[1] >= c.created_at) continue;
-        if (+m[2]) votes[name] = [+m[2], c.created_at]; else delete votes[name];
+        if (+m[2]) votes[m[3]] = [+m[2], c.created_at]; else delete votes[m[3]];
         changed = true;
       }
       if (batch.length < 100) break;
@@ -1264,7 +1278,7 @@ function voteCounts(id) {
   const v = VT.data.items[id] || {};
   let up = 0, down = 0;
   for (const [x] of Object.values(v)) { if (x > 0) up++; else if (x < 0) down++; }
-  return { up, down, score: up - down, mine: VT.name && v[VT.name] ? v[VT.name][0] : 0, who: v };
+  return { up, down, score: up - down, mine: VT.fp && v[VT.fp] ? v[VT.fp][0] : 0, who: v };
 }
 const voteScore = (url, title) => voteCounts(voteId(url, title)).score;
 /* The ▲ n ▼ n control; redraws itself whenever votes change. */
@@ -1278,36 +1292,37 @@ function drawVote(span) {
   const id = span.dataset.id, c = voteCounts(id), signed = !!VT.token;
   const tip = signed ? "" : " (sign in to vote and see who voted)";
   const up = el("button", { type: "button", class: "v-up" + (c.mine > 0 ? " on" : ""), "aria-pressed": String(c.mine > 0),
-    "aria-label": "Important: " + c.up + " up votes" + tip, title: "Important" + tip, onclick: () => castVote(span, 1) }, "▲ " + c.up);
+    "aria-label": "Important: " + c.up + " up votes" + tip, title: "Important" + tip, onclick: () => castVote(span, 1) }, c.up ? "▲ " + c.up : "▲");
   const down = el("button", { type: "button", class: "v-down" + (c.mine < 0 ? " on" : ""), "aria-pressed": String(c.mine < 0),
-    "aria-label": "Not important: " + c.down + " down votes" + tip, title: "Not important" + tip, onclick: () => castVote(span, -1) }, "▼ " + c.down);
+    "aria-label": "Not important: " + c.down + " down votes" + tip, title: "Not important" + tip, onclick: () => castVote(span, -1) }, c.down ? "▼ " + c.down : "▼");
   const kids = [up, down];
   if (signed && c.up + c.down) {
-    const names = Object.entries(c.who).sort((a, b) => b[1][0] - a[1][0] || a[0].localeCompare(b[0]))
-      .map(([n, [v]]) => n + (v > 0 ? " ▲" : " ▼")).join(" · ");
+    const names = Object.entries(c.who).map(([fp, [v]]) => [nameOf(fp), v]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([n, v]) => n + (v > 0 ? " ▲" : " ▼")).join(" · ");
     kids.push(el("small", { class: "v-who", title: "Who voted" }, names));
   }
   span.replaceChildren(...kids);
 }
 function refreshVotes() { document.querySelectorAll(".vote[data-id]").forEach(drawVote); }
+async function postComment(body) {
+  const r = await fetch("https://api.github.com/repos/" + REPO + "/issues/" + VT.issue + "/comments", {
+    method: "POST", headers: { Authorization: "Bearer " + VT.token, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+    body: JSON.stringify({ body }) });
+  if (!r.ok) throw new Error("GitHub said " + r.status);
+}
 async function castVote(span, value) {
   if (!VT.token) return openVoteSignIn();
   if (!VT.issue) return voteToast("Voting opens after the next site update.");
   const id = span.dataset.id, c = voteCounts(id), next = c.mine === value ? 0 : value;
   const votes = VT.data.items[id] || (VT.data.items[id] = {});
-  const before = votes[VT.name];
-  const now = new Date().toISOString();
-  if (next) votes[VT.name] = [next, now]; else delete votes[VT.name];
+  const before = votes[VT.fp];
+  if (next) votes[VT.fp] = [next, new Date().toISOString()]; else delete votes[VT.fp];
   refreshVotes();
   const title = (span.dataset.title || "").replace(/\s+/g, " ");
-  const body = "vote item=" + id + " value=" + next + " voter=" + VT.fp + "\n\n" + (next > 0 ? "▲" : next < 0 ? "▼" : "withdrawn") + " " + VT.name + ": " + title;
   try {
-    const r = await fetch("https://api.github.com/repos/" + REPO + "/issues/" + VT.issue + "/comments", {
-      method: "POST", headers: { Authorization: "Bearer " + VT.token, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
-      body: JSON.stringify({ body }) });
-    if (!r.ok) throw new Error("GitHub said " + r.status);
+    await postComment("vote item=" + id + " value=" + next + " voter=" + VT.fp + "\n\n" + (next > 0 ? "▲" : next < 0 ? "▼" : "withdrawn") + " " + nameOf(VT.fp) + ": " + title);
   } catch (e) {
-    if (before) votes[VT.name] = before; else delete votes[VT.name];
+    if (before) votes[VT.fp] = before; else delete votes[VT.fp];
     refreshVotes();
     voteToast("Your vote didn't save (" + e.message + "). Check your token, then try again.");
   }
@@ -1321,39 +1336,112 @@ function voteStatus() {
   const box = document.getElementById("vote-status");
   if (!box) return;
   box.replaceChildren(VT.token
-    ? el("span", null, "Voting as " + VT.name + " · ", el("button", { type: "button", class: "link", onclick: () => {
-        try { localStorage.removeItem(VOTE_KEY); } catch (e) { /* nothing saved */ }
-        Object.assign(VT, { token: null, name: null, fp: null }); voteStatus(); refreshVotes(); } }, "Sign out"))
+    ? el("span", null, "Signed in as " + (myFirst() || nameOf(VT.fp)) + " · ",
+        el("button", { type: "button", class: "link", onclick: () => openSettings(false) }, "Settings"), " · ",
+        el("button", { type: "button", class: "link", onclick: () => {
+          try { localStorage.removeItem(VOTE_KEY); } catch (e) { /* nothing saved */ }
+          Object.assign(VT, { token: null, fp: null, profile: null }); voteStatus(); refreshVotes(); route(); } }, "Sign out"))
     : el("button", { type: "button", class: "link", onclick: openVoteSignIn }, "Sign in to vote"));
 }
+function modal(...kids) {
+  const wrap = el("div", { class: "vote-back" });
+  const close = () => wrap.remove();
+  wrap.addEventListener("click", (e) => { if (e.target === wrap) close(); });
+  wrap.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  document.body.append(wrap);
+  return { wrap, close };
+}
 function openVoteSignIn() {
+  const { wrap, close } = modal();
   const input = el("input", { type: "password", id: "vote-token", autocomplete: "off", placeholder: "github_pat_…", "aria-label": "Your voting token" });
   const msg = el("p", { class: "muted", role: "status" });
-  const close = () => wrap.remove();
   const form = el("form", { class: "vote-dlg", onsubmit: async (e) => {
     e.preventDefault();
     const token = input.value.trim();
     if (!token) return;
     msg.textContent = "Checking…";
     const fp = (await sha256hex(token)).slice(0, 16);
-    const v = VT.voters.find((x) => x.fp === fp);
-    if (!v) { msg.replaceChildren("This token isn't on the voter list yet. Its fingerprint is ", el("code", null, fp), "; the site owner adds it to data/voters.json with your name."); return; }
+    if (!VT.voters.some((x) => x.fp === fp)) { msg.replaceChildren("This token isn't on the voter list yet. Its fingerprint is ", el("code", null, fp), "; the site owner adds it to data/voters.json."); return; }
     try {
       const r = await fetch("https://api.github.com/repos/" + REPO + (VT.issue ? "/issues/" + VT.issue : ""), { headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" } });
       if (r.status === 401 || r.status === 403) { msg.textContent = "GitHub didn't accept this token (it may have expired or lack Issues access)."; return; }
-    } catch (err) { /* offline: allow, the vote itself will report problems */ }
-    Object.assign(VT, { token, name: v.name, fp });
-    try { localStorage.setItem(VOTE_KEY, JSON.stringify({ token, name: v.name, fp })); } catch (err) { /* this visit only */ }
-    close(); voteStatus(); refreshVotes(); liveMerge();
-    voteToast("Signed in as " + v.name + ". Your votes now count.");
+    } catch (err) { /* offline: allow; a vote will report problems */ }
+    Object.assign(VT, { token, fp });
+    saveVoter();
+    close();
+    openSettings(true);
   } },
     el("h2", null, "Sign in to vote"),
     el("p", null, "Paste the voting token you were given. It stays in this browser and is only sent to GitHub."),
     input, msg,
-    el("div", { class: "actions" }, el("button", { type: "button", onclick: close }, "Cancel"), el("button", { type: "submit", class: "primary" }, "Sign in")));
-  const wrap = el("div", { class: "vote-back", onclick: (e) => { if (e.target === wrap) close(); } }, form);
-  document.body.append(wrap);
+    el("div", { class: "actions" }, el("button", { type: "button", onclick: close }, "Cancel"), el("button", { type: "submit", class: "primary" }, "Next")));
+  wrap.append(form);
   input.focus();
+}
+/* Name and interests: first name shows to others (with the last initial only when two
+   voters share a first name); the last name and interests never leave this browser. */
+function openSettings(first) {
+  const p = VT.profile || { first: "", last: "", topics: [], states: [] };
+  const { wrap, close } = modal();
+  const fIn = el("input", { id: "set-first", required: true, maxlength: 30, value: p.first || "", autocomplete: "given-name" });
+  const lIn = el("input", { id: "set-last", required: true, maxlength: 40, value: p.last || "", autocomplete: "family-name" });
+  const topics = [["macro", PAGES.macro.label], ...SECTOR_KEYS.map((k) => [k, PAGES[k].label])];
+  const tBox = el("div", { class: "set-checks" }, topics.map(([k, label]) => el("label", null,
+    el("input", { type: "checkbox", value: k, checked: (p.topics || []).includes(k) }), label)));
+  const sBox = el("div", { class: "set-checks states" }, STATE_LIST.map((g) => el("label", null,
+    el("input", { type: "checkbox", value: g, checked: (p.states || []).includes(g) }), g)));
+  const msg = el("p", { class: "muted", role: "status" });
+  const form = el("form", { class: "vote-dlg wide", onsubmit: async (e) => {
+    e.preventDefault();
+    const firstName = cleanName(fIn.value), lastName = cleanName(lIn.value);
+    if (!firstName || !lastName) { msg.textContent = "Please enter your first and last name."; return; }
+    const changedName = !VT.profile || VT.profile.first !== firstName || (VT.profile.last || "")[0] !== lastName[0];
+    VT.profile = { first: firstName, last: lastName,
+      topics: [...tBox.querySelectorAll("input:checked")].map((x) => x.value), states: [...sBox.querySelectorAll("input:checked")].map((x) => x.value) };
+    saveVoter();
+    if (changedName && VT.issue) {
+      try {
+        await postComment("voter fp=" + VT.fp + " name=" + firstName + " initial=" + lastName[0].toUpperCase() + "\n\n" + firstName + " signed in to vote.");
+        VT.data.names[VT.fp] = firstName;
+      } catch (err) { msg.textContent = "Saved here, but your name didn't reach GitHub (" + err.message + "); it will be sent with your next sign-in."; }
+    }
+    close(); voteStatus(); refreshVotes();
+    voteToast(first ? "Welcome, " + firstName + ". Your votes now count." : "Settings saved.");
+    route();
+  } },
+    el("h2", null, first ? "Welcome! Tell us about you" : "Your settings"),
+    el("p", null, "Others see your first name next to your votes. Your last name and interests stay in this browser."),
+    el("div", { class: "set-names" }, el("label", { for: "set-first" }, "First name", fIn), el("label", { for: "set-last" }, "Last name", lIn)),
+    el("fieldset", null, el("legend", null, "What do you follow?"), tBox),
+    el("details", { open: (p.states || []).length > 0 }, el("summary", null, "States you follow" + ((p.states || []).length ? " (" + p.states.length + ")" : "")), sBox),
+    msg,
+    el("div", { class: "actions" }, first ? null : el("button", { type: "button", onclick: close }, "Cancel"), el("button", { type: "submit", class: "primary" }, "Save")));
+  wrap.append(form);
+  fIn.focus();
+}
+const STATE_LIST = ["Andaman & Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chandigarh", "Chhattisgarh",
+  "Dadra & Nagar Haveli and Daman & Diu", "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jammu & Kashmir", "Jharkhand", "Karnataka",
+  "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Puducherry",
+  "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal"];
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
+/* Home: what's new in the sectors and states this person follows. */
+function forYouCard() {
+  const p = VT.token && VT.profile;
+  if (!p || (!(p.topics || []).length && !(p.states || []).length)) return null;
+  const topics = p.topics || [], states = p.states || [];
+  const wants = new Set(topics.flatMap((k) => [].concat((PAGES[k] && PAGES[k].news) || k)));
+  const since = isoDay(new Date(Date.now() - 10 * 864e5));
+  const items = G.news.items.filter((r) => r.date >= since &&
+    (r.sectors.some((x) => wants.has(x)) || r.states.some((x) => states.includes(x))) && !ROUTINE_RX.test(r.title)).slice(0, 7);
+  const labels = topics.map((k) => k === "macro" ? "Macro" : PAGES[k].label).concat(states);
+  return el("aside", { class: "card", "aria-label": "For you" },
+    el("div", { class: "card-h" }, el("h2", null, "For you"),
+      el("button", { type: "button", class: "link", onclick: () => openSettings(false) }, "Edit")),
+    el("p", { class: "muted for-you-tags" }, labels.slice(0, 6).join(" · ") + (labels.length > 6 ? " +" + (labels.length - 6) : "")),
+    items.length ? el("ul", { class: "news flat" }, items.map((r) => el("li", null, el("a", { href: r.url, target: "_blank", rel: "noopener" }, tidy(r.title)),
+      el("small", null, dateLabel(r.date) + " · " + r.publisher + (r.states.length ? " · " + r.states.slice(0, 2).join(", ") : "")), voteCtl(r.url, tidy(r.title)))))
+      : el("p", { class: "empty" }, "Nothing new in the last 10 days for what you follow."),
+    topics.length ? el("div", { class: "card-f" }, topics.slice(0, 3).map((k) => el("a", { class: "more", href: "#/" + (k === "macro" ? "macro" : k) }, (k === "macro" ? "India macro" : PAGES[k].label) + " →"))) : null);
 }
 /* Home: the items colleagues rated highest over the last fortnight. */
 function topVotedCard() {
@@ -1375,7 +1463,7 @@ function topVotedCard() {
 const PICK_SECTORS = [["macro", "Economy & trade"], ["finance", "Finance"], ["energy", "Energy"], ["semiconductors", "Semiconductors"],
   ["electronics", "Electronics"], ["tech", "AI & tech policy"], ["pharma", "Pharma & health"], ["auto", "Auto"], ["chemicals", "Chemicals"],
   ["textiles", "Textiles"], ["logistics", "Logistics"], ["other", "Other"]];
-const pickSectorLabel = (k) => (PICK_SECTORS.find(([x]) => x === k) || [k, k])[1];
+const pickSectorLabel = (k) => k === "mine" ? "My sectors" : (PICK_SECTORS.find(([x]) => x === k) || [k, k])[1];
 
 /* Keep the document's own order and section headings within a day. */
 function groupBySection(rows) {
@@ -1479,10 +1567,13 @@ function showDaily(q) {
     const counts = new Map();
     for (const r of rows) for (const t of tagsOf(r)) counts.set(t, (counts.get(t) || 0) + 1);
     const order = PICK_SECTORS.map(([k]) => k).filter((k) => counts.has(k));
-    if (D.sec && !counts.has(D.sec)) order.push(D.sec);   // keep a chosen sector visible on a day without it
-    const shown = D.sec ? rows.filter((r) => tagsOf(r).includes(D.sec)) : rows;
+    if (D.sec && D.sec !== "mine" && !counts.has(D.sec)) order.push(D.sec);   // keep a chosen sector visible on a day without it
+    const myTopics = (VT.token && VT.profile && VT.profile.topics) || [];
+    const isMine = (r) => tagsOf(r).some((t) => myTopics.includes(t));
+    const shown = D.sec === "mine" ? rows.filter(isMine) : D.sec ? rows.filter((r) => tagsOf(r).includes(D.sec)) : rows;
     main.append(el("div", { class: "pick-secs", role: "group", "aria-label": "Filter by sector" },
-      [["", "All", rows.length], ...order.map((k) => [k, pickSectorLabel(k), counts.get(k) || 0])].map(([k, label, n]) =>
+      [["", "All", rows.length], ...(myTopics.length ? [["mine", "My sectors", rows.filter(isMine).length]] : []),
+        ...order.filter((k) => k !== "mine").map((k) => [k, pickSectorLabel(k), counts.get(k) || 0])].map(([k, label, n]) =>
         el("button", { type: "button", class: "bf-chip" + (D.sec === k ? " on" : ""), "aria-pressed": String(D.sec === k),
           onclick: () => { D.sec = k; save(); drawMain(); } }, label + " · " + n))));
     main.append(el("p", { class: "muted count" }, D.sec
@@ -2472,7 +2563,7 @@ function showWelcome(fromDashboard) {
   const n = day ? picks.filter((r) => r.date === day).length : 0;
   const o = officialSince();
   const now = new Date(), h = now.getHours();
-  const hello = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  const hello = (h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening") + (myFirst() ? ", " + myFirst() : "");
   const toDash = () => { if (fromDashboard) route(); else location.hash = "#/dashboard"; };
   const brief = el("button", { type: "button", class: "wl-go primary", onclick: () => { location.hash = "#/brief"; } },
     el("b", null, "▶ See today's briefing"),
@@ -2647,7 +2738,7 @@ function showBrief(q) {
       el("div", { class: "bf-date" },
         el("div", { class: "bf-day" }, String(d.getDate())),
         el("div", { class: "bf-dow" }, MONTHS_LONG[d.getMonth()] + " " + d.getFullYear(), el("br"), el("span", { class: "bf-wd" }, WEEKDAY[d.getDay()])),
-        el("p", null, (day === localISO(new Date()) ? "Today's briefing: " : "Latest briefing: "), el("b", null, stories.length + (stories.length === 1 ? " story" : " stories")), " picked by the editor, about " + Math.max(1, Math.round(stories.length * 0.3)) + " min. Tap a theme to read only those."),
+        el("p", null, myFirst() ? greeting() + ", " + myFirst() + ". " : "", (day === localISO(new Date()) ? "Today's briefing: " : "Latest briefing: "), el("b", null, stories.length + (stories.length === 1 ? " story" : " stories")), " picked by the editor, about " + Math.max(1, Math.round(stories.length * 0.3)) + " min. Tap a theme to read only those."),
         chips,
         el("a", { class: "bf-skip", href: "#/dashboard" }, "Skip to the dashboard →")),
       el("div", { class: "bf-stack" }, bars, cards,
@@ -2691,7 +2782,9 @@ function showBrief(q) {
   /* ---- 3. sectors, each with its latest news ---- */
   function stepSectors() {
     const used = new Set();
-    const cards = SECTOR_KEYS.map((k) => {
+    const mine = (VT.token && VT.profile && VT.profile.topics) || [];
+    const keys = SECTOR_KEYS.filter((k) => mine.includes(k)).concat(SECTOR_KEYS.filter((k) => !mine.includes(k)));
+    const cards = keys.map((k) => {
       const want = [].concat(PAGES[k].news || k);
       const items = [];
       for (const r of G.news.items) {
@@ -2700,7 +2793,7 @@ function showBrief(q) {
         used.add(r.title); items.push(r);
       }
       return el("article", { class: "bf-sec" },
-        el("a", { class: "bf-sec-h", href: "#/" + k }, PAGES[k].label, el("span", null, "Open →")),
+        el("a", { class: "bf-sec-h", href: "#/" + k }, PAGES[k].label, el("span", null, mine.includes(k) ? "Yours · Open →" : "Open →")),
         el("ul", null, items.length ? items.map((r) => el("li", null, extLink(tidy(r.title), r.url),
           el("small", null, el("span", { class: "bf-badge" + (isOutlet(r) ? " news" : "") }, isOutlet(r) ? "News" : "Official"), r.publisher + " · " + shortDay(r.date))))
           : el("li", { class: "muted" }, "No recent news. Open the page for its data.")));
