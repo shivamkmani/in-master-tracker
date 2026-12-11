@@ -1,4 +1,9 @@
 {
   "_comment": "Tokens allowed to vote. fp = first 16 hex characters of the SHA-256 of the fine-grained token; name is your own label (voters set the name others see when they sign in) (printf %s \"$TOKEN\" | sha256sum | cut -c1-16). The site also shows a token's fingerprint when someone signs in with a token that isn't listed yet.",
-  "voters": []
+  "voters": [
+    {
+      "name": "Shivam",
+      "fp": "0db1fe45fdb61e8f"
+    }
+  ]
 }
