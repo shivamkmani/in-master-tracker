@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  issues: write   # the importance-votes issue (pipeline/tally_votes.py)
   pages: write
   id-token: write
 
@@ -71,6 +72,12 @@ jobs:
         # site within minutes. A bad document must not block the data refresh.
         continue-on-error: true
         run: python pipeline/import_picks.py
+      - name: Tally importance votes
+        # Every run, including pushes, so new votes reach the site quickly.
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python pipeline/tally_votes.py
       - name: Commit refreshed data
         run: |
           git config user.name "tracker-bot"

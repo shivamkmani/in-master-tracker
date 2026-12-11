@@ -464,3 +464,20 @@ button.x-mini:hover{color:var(--bad);background:var(--line2)}
 .guide-t td small{display:block;color:var(--ink3);font-size:12px;margin-top:2px}
 .guide-t td.nowrap{white-space:nowrap}
 .guide-t button{min-height:28px;padding:2px 10px}
+/* Importance votes */
+.vote{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+.vote button{min-height:26px;padding:1px 9px;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--ink2);background:transparent}
+.vote button.v-up.on{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+.vote button.v-down.on{background:var(--ink2);border-color:var(--ink2);color:var(--surface)}
+.v-who{font-size:12px;color:var(--ink3)}
+.order-btns{align-items:center;margin:0 0 8px}
+.order-btns .muted{font-size:13px;margin-right:2px}
+.vote-back{position:fixed;inset:0;background:rgba(10,8,30,.45);display:grid;place-items:center;z-index:60;padding:16px}
+.vote-dlg{background:var(--surface);color:var(--ink);border-radius:16px;padding:22px;max-width:440px;width:100%;display:grid;gap:10px;box-shadow:0 24px 60px -20px rgba(0,0,0,.5)}
+.vote-dlg h2{font-size:20px}
+.vote-dlg p{margin:0;font-size:14px;color:var(--ink2)}
+.vote-dlg input{font-size:16px;padding:9px 11px}
+.vote-dlg code{font-size:13px;background:var(--line2);padding:1px 5px;border-radius:4px;user-select:all}
+.vote-dlg .actions{justify-content:flex-end;display:flex;gap:8px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:70;max-width:min(560px,calc(100vw - 32px))}
+.foot button.link{color:inherit;text-decoration:underline;background:none;border:0;padding:0;min-height:0;font:inherit;cursor:pointer}

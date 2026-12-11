@@ -1,0 +1,4 @@
+{
+  "_comment": "People who can vote on importance. fp = first 16 hex characters of the SHA-256 of their fine-grained token (printf %s \"$TOKEN\" | sha256sum | cut -c1-16). The site also shows a token's fingerprint when someone signs in with a token that isn't listed yet.",
+  "voters": []
+}

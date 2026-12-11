@@ -684,7 +684,8 @@ function newsItems() {
     if (n.src === "Notes" && !isNote(r)) return false;
     if (cutoff && r.date < cutoff) return false;
     return !t || (r.title + " " + r.publisher + " " + r.snippet).toLowerCase().includes(t);
-  });
+  }).map((r, i) => [r, n.sort === "votes" ? voteScore(r.url, tidy(r.title)) : 0, i])
+    .sort((a, b) => b[1] - a[1] || a[2] - b[2]).map((x) => x[0]);
 }
 function renderNews() {
   const host = V.newsHost, n = V.news;
@@ -700,6 +701,8 @@ function renderNews() {
   const list = el("ul", { class: "news" });
   const count = el("span", { class: "muted" });
   const copyBtn = el("button", { type: "button", onclick: (e) => copy(newsItems().map((r) => [r.date, r.title, r.publisher, r.url].join("\t")).join("\n"), e.target) }, "Copy list");
+  const sortSel = el("select", { "aria-label": "Order", onchange: (e) => { n.sort = e.target.value; renderNews(); } },
+    [["", "Newest first"], ["votes", "Most votes"]].map(([v, t]) => el("option", { value: v, selected: v === (n.sort || "") }, t)));
   function drawList() {
     const rows = newsItems();
     count.textContent = rows.length + (rows.length === 1 ? " item" : " items");
@@ -708,11 +711,11 @@ function renderNews() {
     for (const r of rows.slice(0, 200)) {
       const place = r.states.length ? " · " + r.states.slice(0, 3).join(", ") : "";
       list.append(el("li", null, el("a", { href: r.url, target: "_blank", rel: "noopener" }, tidy(r.title)),
-        el("small", null, dateLabel(r.date) + " · " + (r.kind ? r.kind + " · " : "") + r.publisher + place)));
+        el("small", null, dateLabel(r.date) + " · " + (r.kind ? r.kind + " · " : "") + r.publisher + place), voteCtl(r.url, tidy(r.title))));
     }
   }
   host.append(el("div", { class: "card-h" }, el("h2", null, "Developments"), count),
-    el("div", { class: "news-tools" }, scopes, search, el("div", { class: "actions" }, srcSel, days, copyBtn)), list);
+    el("div", { class: "news-tools" }, scopes, search, el("div", { class: "actions" }, srcSel, days, sortSel, copyBtn)), list);
   drawList();
 }
 
@@ -974,7 +977,7 @@ async function showHome() {
     el("div", { class: "dash" },
       el("div", { class: "dash-left" }, tiles(macro, true, TILE_DEFS.filter(([label]) => label !== "GDP growth, annual"))),
       el("div", { class: "dash-main" }, daily),
-      el("div", { class: "dash-right" }, await storyCard(), devs)));
+      el("div", { class: "dash-right" }, await storyCard(), topVotedCard(), devs)));
 }
 
 /* ---------- pages ---------- */
@@ -1094,7 +1097,7 @@ function showNotifications(q) {
   const ministries = uniq(items.map((r) => r.m)).sort();
   const types = NOTE_TYPES.filter((t) => items.some((r) => r.ty === t));
   const N = { q: q.get("q") || "", imp: q.get("imp") || "major", m: new Set((q.get("m") || "").split("|").filter(Boolean)),
-    ty: new Set((q.get("ty") || "").split("|").filter(Boolean)), sec: q.get("sec") || "", days: +(q.get("days") ?? 0), shown: 100 };
+    ty: new Set((q.get("ty") || "").split("|").filter(Boolean)), sec: q.get("sec") || "", days: +(q.get("days") ?? 0), shown: 100, sort: q.get("o") || "" };
   const save = () => {
     const p = new URLSearchParams();
     if (N.q) p.set("q", N.q);
@@ -1103,6 +1106,7 @@ function showNotifications(q) {
     if (N.ty.size) p.set("ty", [...N.ty].join("|"));
     if (N.sec) p.set("sec", N.sec);
     if (N.days) p.set("days", N.days);
+    if (N.sort) p.set("o", N.sort);
     history.replaceState(null, "", "#/notifications" + (p.toString() ? "?" + p : ""));
   };
   const filtered = () => {
@@ -1111,7 +1115,8 @@ function showNotifications(q) {
     return items.filter((r) => (N.imp === "all" || (N.imp === "major") === r.maj)
       && (!N.m.size || N.m.has(r.m)) && (!N.ty.size || N.ty.has(r.ty)) && (!N.sec || r.s.includes(N.sec))
       && (!cutoff || (r.dated && r.d >= cutoff))
-      && (!words.length || words.every((w) => (r.t + " " + r.no + " " + r.m + " " + r.ty).toLowerCase().includes(w))));
+      && (!words.length || words.every((w) => (r.t + " " + r.no + " " + r.m + " " + r.ty).toLowerCase().includes(w))))
+      .map((r, i) => [r, N.sort === "votes" ? voteScore(r.u, tidy(r.t)) : 0, i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map((x) => x[0]);
   };
   const head = el("div", { class: "filters" });
   const list = el("ul", { class: "notes" });
@@ -1132,7 +1137,9 @@ function showNotifications(q) {
       el("div", { class: "f" }, "Sector", el("select", { "aria-label": "Sector", onchange: (e) => { N.sec = e.target.value; N.shown = 100; save(); drawList(); } },
         el("option", { value: "" }, "All sectors"), sectors.map((k) => el("option", { value: k, selected: k === N.sec }, PAGES[k].label)))),
       el("div", { class: "f" }, "Dates", el("select", { "aria-label": "Time window", onchange: (e) => { N.days = +e.target.value; N.shown = 100; save(); drawList(); } },
-        [[30, "Last 30 days"], [90, "Last 90 days"], [365, "Last 12 months"], [0, "All dates"]].map(([v, t]) => el("option", { value: v, selected: v === N.days }, t)))));
+        [[30, "Last 30 days"], [90, "Last 90 days"], [365, "Last 12 months"], [0, "All dates"]].map(([v, t]) => el("option", { value: v, selected: v === N.days }, t)))),
+      el("div", { class: "f" }, "Order", el("select", { "aria-label": "Order", onchange: (e) => { N.sort = e.target.value; N.shown = 100; save(); drawList(); } },
+        [["", "Newest first"], ["votes", "Most votes"]].map(([v, t]) => el("option", { value: v, selected: v === N.sort }, t)))));
   }
   function drawList() {
     const rows = filtered();
@@ -1145,7 +1152,8 @@ function showNotifications(q) {
         el("a", { href: r.u, target: "_blank", rel: "noopener" }, tidy(r.t)),
         el("div", { class: "note-tags" }, el("span", { class: "tag" }, r.ty), r.maj ? el("span", { class: "tag maj" }, "Major policy") : null,
           r.part ? el("span", { class: "tag plain", title: r.part }, shortPart(r.part)) : null,
-          r.no ? el("span", { class: "tag plain" }, (r.no.startsWith("CG-") ? "" : "No. ") + r.no) : null)));
+          r.no ? el("span", { class: "tag plain" }, (r.no.startsWith("CG-") ? "" : "No. ") + r.no) : null),
+        voteCtl(r.u, tidy(r.t))));
     }
     moreBox.replaceChildren(rows.length > N.shown ? el("button", { type: "button", onclick: () => { N.shown += 200; drawList(); } }, "Show more (" + (rows.length - N.shown).toLocaleString("en-IN") + " left)") : "");
   }
@@ -1186,7 +1194,181 @@ function pickLine(r) {
   }
   return el("li", null,
     url ? el("a", { href: url, target: "_blank", rel: "noopener" }, r.title) : el("span", { class: "t" }, r.title),
-    meta.textContent ? meta : null);
+    meta.textContent ? meta : null, voteCtl(r.url, r.title));
+}
+
+
+/* ---------- importance votes ----------
+   Colleagues vote ▲/▼ with fine-grained tokens (Issues only, this repo) that the owner
+   hands out. A vote is a comment on one locked GitHub issue; pipeline/tally_votes.py
+   turns them into data/votes.json at each update, and the page adds newer comments
+   live from GitHub's API. data/voters.json maps each token's fingerprint to a name.
+   Everyone sees the counts; who voted how is shown only to signed-in voters. */
+const VOTE_KEY = "imt-vote";
+const VT = { data: { items: {} }, voters: [], token: null, name: null, fp: null, issue: null, ready: false };
+const voteOwner = () => REPO.split("/")[0].toLowerCase();   // REPO is defined further down
+const VOTE_RX = /^vote item=([0-9a-f]{6,16}) value=(-1|0|1) voter=([0-9a-f]{16})\b/;
+/* Stable id for any item: FNV-1a of its link (or title when it has none). */
+function voteId(url, title) {
+  const key = url || title || "";
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, "0");
+}
+async function sha256hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function loadVotes() {
+  if (VT.ready) return;
+  const [data, voters] = await Promise.all([getJSON("votes").catch(() => null), getJSON("voters").catch(() => null)]);
+  if (data) { VT.data = data; VT.data.items = data.items || {}; VT.issue = data.issue || null; }
+  VT.voters = (voters && voters.voters) || [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(VOTE_KEY) || "null");
+    if (saved && VT.voters.some((v) => v.fp === saved.fp)) Object.assign(VT, { token: saved.token, name: saved.name, fp: saved.fp });
+  } catch (e) { /* no saved sign-in */ }
+  VT.ready = true;
+  liveMerge();
+}
+/* Votes cast since the last tally, read straight from the issue. */
+async function liveMerge() {
+  if (!VT.issue) return;
+  const names = Object.fromEntries(VT.voters.map((v) => [v.fp, v.name]));
+  const headers = { Accept: "application/vnd.github+json" };
+  if (VT.token) headers.Authorization = "Bearer " + VT.token;
+  let changed = false;
+  try {
+    for (let page = 1; page <= 5; page++) {
+      const url = "https://api.github.com/repos/" + REPO + "/issues/" + VT.issue + "/comments?per_page=100&page=" + page +
+        (VT.data.updated ? "&since=" + encodeURIComponent(VT.data.updated) : "");
+      const r = await fetch(url, { headers, cache: "no-store" });
+      if (!r.ok) break;
+      const batch = await r.json();
+      for (const c of batch) {
+        const m = VOTE_RX.exec((c.body || "").trim());
+        const name = m && names[m[3]];
+        if (!name || (c.user && c.user.login || "").toLowerCase() !== voteOwner()) continue;
+        const votes = VT.data.items[m[1]] || (VT.data.items[m[1]] = {});
+        const prev = votes[name];
+        if (prev && prev[1] >= c.created_at) continue;
+        if (+m[2]) votes[name] = [+m[2], c.created_at]; else delete votes[name];
+        changed = true;
+      }
+      if (batch.length < 100) break;
+    }
+  } catch (e) { /* offline or rate-limited: the tallied counts still show */ }
+  if (changed) refreshVotes();
+}
+function voteCounts(id) {
+  const v = VT.data.items[id] || {};
+  let up = 0, down = 0;
+  for (const [x] of Object.values(v)) { if (x > 0) up++; else if (x < 0) down++; }
+  return { up, down, score: up - down, mine: VT.name && v[VT.name] ? v[VT.name][0] : 0, who: v };
+}
+const voteScore = (url, title) => voteCounts(voteId(url, title)).score;
+/* The ▲ n ▼ n control; redraws itself whenever votes change. */
+function voteCtl(url, title) {
+  const span = el("span", { class: "vote", "data-id": voteId(url, title) });
+  span.dataset.title = (title || "").slice(0, 200);
+  drawVote(span);
+  return span;
+}
+function drawVote(span) {
+  const id = span.dataset.id, c = voteCounts(id), signed = !!VT.token;
+  const tip = signed ? "" : " (sign in to vote and see who voted)";
+  const up = el("button", { type: "button", class: "v-up" + (c.mine > 0 ? " on" : ""), "aria-pressed": String(c.mine > 0),
+    "aria-label": "Important: " + c.up + " up votes" + tip, title: "Important" + tip, onclick: () => castVote(span, 1) }, "▲ " + c.up);
+  const down = el("button", { type: "button", class: "v-down" + (c.mine < 0 ? " on" : ""), "aria-pressed": String(c.mine < 0),
+    "aria-label": "Not important: " + c.down + " down votes" + tip, title: "Not important" + tip, onclick: () => castVote(span, -1) }, "▼ " + c.down);
+  const kids = [up, down];
+  if (signed && c.up + c.down) {
+    const names = Object.entries(c.who).sort((a, b) => b[1][0] - a[1][0] || a[0].localeCompare(b[0]))
+      .map(([n, [v]]) => n + (v > 0 ? " ▲" : " ▼")).join(" · ");
+    kids.push(el("small", { class: "v-who", title: "Who voted" }, names));
+  }
+  span.replaceChildren(...kids);
+}
+function refreshVotes() { document.querySelectorAll(".vote[data-id]").forEach(drawVote); }
+async function castVote(span, value) {
+  if (!VT.token) return openVoteSignIn();
+  if (!VT.issue) return voteToast("Voting opens after the next site update.");
+  const id = span.dataset.id, c = voteCounts(id), next = c.mine === value ? 0 : value;
+  const votes = VT.data.items[id] || (VT.data.items[id] = {});
+  const before = votes[VT.name];
+  const now = new Date().toISOString();
+  if (next) votes[VT.name] = [next, now]; else delete votes[VT.name];
+  refreshVotes();
+  const title = (span.dataset.title || "").replace(/\s+/g, " ");
+  const body = "vote item=" + id + " value=" + next + " voter=" + VT.fp + "\n\n" + (next > 0 ? "▲" : next < 0 ? "▼" : "withdrawn") + " " + VT.name + ": " + title;
+  try {
+    const r = await fetch("https://api.github.com/repos/" + REPO + "/issues/" + VT.issue + "/comments", {
+      method: "POST", headers: { Authorization: "Bearer " + VT.token, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+      body: JSON.stringify({ body }) });
+    if (!r.ok) throw new Error("GitHub said " + r.status);
+  } catch (e) {
+    if (before) votes[VT.name] = before; else delete votes[VT.name];
+    refreshVotes();
+    voteToast("Your vote didn't save (" + e.message + "). Check your token, then try again.");
+  }
+}
+function voteToast(text) {
+  const t = el("div", { class: "toast", role: "status" }, text);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 5000);
+}
+function voteStatus() {
+  const box = document.getElementById("vote-status");
+  if (!box) return;
+  box.replaceChildren(VT.token
+    ? el("span", null, "Voting as " + VT.name + " · ", el("button", { type: "button", class: "link", onclick: () => {
+        try { localStorage.removeItem(VOTE_KEY); } catch (e) { /* nothing saved */ }
+        Object.assign(VT, { token: null, name: null, fp: null }); voteStatus(); refreshVotes(); } }, "Sign out"))
+    : el("button", { type: "button", class: "link", onclick: openVoteSignIn }, "Sign in to vote"));
+}
+function openVoteSignIn() {
+  const input = el("input", { type: "password", id: "vote-token", autocomplete: "off", placeholder: "github_pat_…", "aria-label": "Your voting token" });
+  const msg = el("p", { class: "muted", role: "status" });
+  const close = () => wrap.remove();
+  const form = el("form", { class: "vote-dlg", onsubmit: async (e) => {
+    e.preventDefault();
+    const token = input.value.trim();
+    if (!token) return;
+    msg.textContent = "Checking…";
+    const fp = (await sha256hex(token)).slice(0, 16);
+    const v = VT.voters.find((x) => x.fp === fp);
+    if (!v) { msg.replaceChildren("This token isn't on the voter list yet. Its fingerprint is ", el("code", null, fp), "; the site owner adds it to data/voters.json with your name."); return; }
+    try {
+      const r = await fetch("https://api.github.com/repos/" + REPO + (VT.issue ? "/issues/" + VT.issue : ""), { headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" } });
+      if (r.status === 401 || r.status === 403) { msg.textContent = "GitHub didn't accept this token (it may have expired or lack Issues access)."; return; }
+    } catch (err) { /* offline: allow, the vote itself will report problems */ }
+    Object.assign(VT, { token, name: v.name, fp });
+    try { localStorage.setItem(VOTE_KEY, JSON.stringify({ token, name: v.name, fp })); } catch (err) { /* this visit only */ }
+    close(); voteStatus(); refreshVotes(); liveMerge();
+    voteToast("Signed in as " + v.name + ". Your votes now count.");
+  } },
+    el("h2", null, "Sign in to vote"),
+    el("p", null, "Paste the voting token you were given. It stays in this browser and is only sent to GitHub."),
+    input, msg,
+    el("div", { class: "actions" }, el("button", { type: "button", onclick: close }, "Cancel"), el("button", { type: "submit", class: "primary" }, "Sign in")));
+  const wrap = el("div", { class: "vote-back", onclick: (e) => { if (e.target === wrap) close(); } }, form);
+  document.body.append(wrap);
+  input.focus();
+}
+/* Home: the items colleagues rated highest over the last fortnight. */
+function topVotedCard() {
+  const since = isoDay(new Date(Date.now() - 14 * 864e5));
+  const pool = [];
+  for (const r of (G.picks && G.picks.items) || []) if (r.date >= since) pool.push({ t: r.title, u: r.url, d: r.date, src: r.source || "Daily update" });
+  for (const r of G.news.items) if (r.date >= since) pool.push({ t: tidy(r.title), u: r.url, d: r.date, src: r.publisher });
+  const seen = new Set();
+  const top = pool.map((x) => ({ ...x, c: voteCounts(voteId(x.u, x.t)) })).filter((x) => x.c.up + x.c.down && !seen.has(x.u) && seen.add(x.u))
+    .sort((a, b) => b.c.score - a.c.score || b.c.up - a.c.up || (a.d < b.d ? 1 : -1)).slice(0, 6);
+  if (!top.length) return null;
+  return el("aside", { class: "card", "aria-label": "Rated most important" },
+    el("div", { class: "card-h" }, el("h2", null, "Rated most important"), el("span", { class: "muted" }, "Colleagues' votes, last 14 days")),
+    el("ul", { class: "news flat" }, top.map((x) => el("li", null, safeUrl(x.u) ? el("a", { href: x.u, target: "_blank", rel: "noopener" }, x.t) : el("span", null, x.t),
+      el("small", null, dateLabel(x.d) + " · " + x.src), voteCtl(x.u, x.t)))));
 }
 
 /* Sector filter on Daily updates: the site's sectors, economy and trade, and the rest. */
@@ -1216,7 +1398,7 @@ function showDaily(q) {
   const dates = [...byDate.keys()].sort();
   const today = localISO(new Date());
   const fallback = byDate.has(today) || !dates.length ? today : dates[dates.length - 1];
-  const D = { date: q.get("d") || fallback, q: q.get("q") || "", auto: !q.get("d"), sec: q.get("s") || "" };
+  const D = { date: q.get("d") || fallback, q: q.get("q") || "", auto: !q.get("d"), sec: q.get("s") || "", order: q.get("o") || "" };
   D.month = D.date.slice(0, 7);
   V = { page: "daily" };
 
@@ -1235,6 +1417,7 @@ function showDaily(q) {
     if (!D.auto) p.set("d", D.date);
     if (D.q) p.set("q", D.q);
     if (D.sec) p.set("s", D.sec);
+    if (D.order) p.set("o", D.order);
     history.replaceState(null, "", "#/daily" + (p.toString() ? "?" + p : ""));
   }
   function go(date) {
@@ -1307,9 +1490,18 @@ function showDaily(q) {
       : rows.length + (rows.length === 1 ? " article" : " articles")));
     if (!shown.length) main.append(el("p", { class: "empty" }, "No " + pickSectorLabel(D.sec) + " articles on this day. ",
       el("button", { type: "button", class: "link", onclick: () => { D.sec = ""; save(); drawMain(); } }, "Show all")));
-    for (const [sec, list] of groupBySection(shown)) {
-      if (sec) main.append(el("h3", { class: "sec-h" }, sec));
-      main.append(el("ul", { class: "news picks" }, list.map(pickLine)));
+    main.append(el("div", { class: "seg-btns order-btns", role: "group", "aria-label": "Order" },
+      el("span", { class: "muted" }, "Order:"),
+      [["", "As picked"], ["votes", "Most votes"]].map(([k, t]) => el("button", { type: "button", class: D.order === k ? "on" : "", "aria-pressed": String(D.order === k),
+        onclick: () => { D.order = k; save(); drawMain(); } }, t))));
+    if (D.order === "votes") {
+      const ranked = shown.map((r, i) => [r, voteScore(r.url, r.title), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map((x) => x[0]);
+      main.append(el("ul", { class: "news picks" }, ranked.map(pickLine)));
+    } else {
+      for (const [sec, list] of groupBySection(shown)) {
+        if (sec) main.append(el("h3", { class: "sec-h" }, sec));
+        main.append(el("ul", { class: "news picks" }, list.map(pickLine)));
+      }
     }
   }
 
@@ -2632,6 +2824,9 @@ async function start() {
     document.getElementById("app").replaceChildren(el("p", { class: "empty" }, "Data files are missing. Run the pipeline first. (" + e.message + ")"));
     return;
   }
+  await loadVotes();
+  const foot = document.querySelector(".foot .wrap");
+  if (foot) { foot.append(" · ", el("span", { id: "vote-status" })); voteStatus(); }
   document.getElementById("stamp").textContent = "Refreshed " + new Date(G.news.updated).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   window.addEventListener("hashchange", () => {
     const h = readHash();
