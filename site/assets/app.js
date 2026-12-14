@@ -1391,6 +1391,24 @@ function openSettings(first) {
   const sBox = el("div", { class: "set-checks states" }, STATE_LIST.map((g) => el("label", null,
     el("input", { type: "checkbox", value: g, checked: (p.states || []).includes(g) }), g)));
   const msg = el("p", { class: "muted", role: "status" });
+  // Fingerprint checker for handing out tokens: works without signing out, and the
+  // pasted token is only hashed here, never stored or sent.
+  const fpIn = el("input", { type: "password", id: "fp-token", autocomplete: "off", placeholder: "Paste a token", "aria-label": "Token to fingerprint" });
+  const fpOut = el("div", { class: "fp-out", role: "status" });
+  fpIn.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+  fpIn.addEventListener("input", async () => {
+    const t = fpIn.value.trim();
+    if (!t) { fpOut.replaceChildren(); return; }
+    const f = (await sha256hex(t)).slice(0, 16);
+    if (fpIn.value.trim() !== t) return;   // typed on since
+    const listed = VT.voters.find((v) => v.fp === f);
+    fpOut.replaceChildren(el("code", null, f),
+      el("button", { type: "button", onclick: (e) => copy(f, e.target) }, "Copy"),
+      el("span", { class: "muted" }, listed ? "On the voter list" + (listed.name ? " (" + listed.name + ")" : "") : "Not on the voter list yet"));
+  });
+  const fpTool = el("details", { class: "fp-tool" }, el("summary", null, "Check a token's fingerprint"),
+    el("p", null, "For adding someone to the voter list. Your fingerprint is ", el("code", null, VT.fp || "–"), "."),
+    fpIn, fpOut);
   const form = el("form", { class: "vote-dlg wide", onsubmit: async (e) => {
     e.preventDefault();
     const firstName = cleanName(fIn.value), lastName = cleanName(lIn.value);
@@ -1414,6 +1432,7 @@ function openSettings(first) {
     el("div", { class: "set-names" }, el("label", { for: "set-first" }, "First name", fIn), el("label", { for: "set-last" }, "Last name", lIn)),
     el("fieldset", null, el("legend", null, "What do you follow?"), tBox),
     el("details", { open: (p.states || []).length > 0 }, el("summary", null, "States you follow" + ((p.states || []).length ? " (" + p.states.length + ")" : "")), sBox),
+    first ? null : fpTool,
     msg,
     el("div", { class: "actions" }, first ? null : el("button", { type: "button", onclick: close }, "Cancel"), el("button", { type: "submit", class: "primary" }, "Save")));
   wrap.append(form);

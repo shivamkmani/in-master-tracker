@@ -493,3 +493,8 @@ button.x-mini:hover{color:var(--bad);background:var(--line2)}
 .vote-dlg details summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--ink2)}
 .for-you-tags{font-size:13px;margin:-4px 0 6px}
 @media (max-width:480px){.set-names{grid-template-columns:1fr}}
+.fp-tool{border-top:1px solid var(--line);padding-top:8px}
+.fp-tool p{margin:6px 0}
+.fp-tool input{width:100%;margin-top:4px}
+.fp-out{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;min-height:30px}
+.fp-out code{font-size:14px}
