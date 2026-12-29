@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28T09:03+00:00",
+ "updated": "2026-12-29T09:08+00:00",
  "datasets": {
   "nas": {
    "title": "National Accounts Statistics",
@@ -143,7 +143,7 @@
   },
   "IIP": {
    "ok": true,
-   "rows": 3698
+   "rows": 3784
   },
   "WPI": {
    "ok": true,
