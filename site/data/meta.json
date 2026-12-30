@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-29T09:08+00:00",
+ "updated": "2026-12-30T08:42+00:00",
  "datasets": {
   "nas": {
    "title": "National Accounts Statistics",
@@ -138,8 +138,8 @@
    "rows": 22196
   },
   "CPI": {
-   "ok": true,
-   "rows": 1078
+   "ok": false,
+   "error": "'data'"
   },
   "IIP": {
    "ok": true,
@@ -151,7 +151,7 @@
   },
   "ISP": {
    "ok": true,
-   "rows": 552
+   "rows": 598
   },
   "PLFS": {
    "ok": true,
