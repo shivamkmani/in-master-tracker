@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31T08:47+00:00",
+ "updated": "2027-01-01T09:18+00:00",
  "datasets": {
   "nas": {
    "title": "National Accounts Statistics",
@@ -130,16 +130,16 @@
  },
  "status": {
   "National accounts": {
-   "ok": true,
-   "rows": 332
+   "ok": false,
+   "error": "get_data failed: <urlopen error timed out>"
   },
   "State accounts": {
-   "ok": true,
-   "rows": 22196
+   "ok": false,
+   "error": "NAS {'base_year': '2011-12', 'series': 'Current', 'frequency_code': 1, 'indicator_code': 23, 'state_code': '01'}: NAS base_year='2011-12' is not available."
   },
   "CPI": {
-   "ok": false,
-   "error": "'data'"
+   "ok": true,
+   "rows": 1078
   },
   "IIP": {
    "ok": true,
@@ -166,14 +166,12 @@
    "rows": 63986
   },
   "RBI urban consumer confidence": {
-   "ok": true,
-   "rows": 2688,
-   "releases": 6
+   "ok": false,
+   "error": "no releases found on the listing page"
   },
   "RBI rural consumer confidence": {
-   "ok": true,
-   "rows": 2856,
-   "releases": 6
+   "ok": false,
+   "error": "no releases found on the listing page"
   }
  }
 }
