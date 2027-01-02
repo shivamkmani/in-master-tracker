@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T09:18+00:00",
+ "updated": "2027-01-02T08:32+00:00",
  "datasets": {
   "nas": {
    "title": "National Accounts Statistics",
@@ -130,8 +130,8 @@
  },
  "status": {
   "National accounts": {
-   "ok": false,
-   "error": "get_data failed: <urlopen error timed out>"
+   "ok": true,
+   "rows": 332
   },
   "State accounts": {
    "ok": false,
